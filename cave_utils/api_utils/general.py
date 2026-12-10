@@ -103,6 +103,7 @@ class props(ApiValidator):
         suppressCommand: bool | None = None,
         scaleMode: str | None = None,
         propStyle: dict | None = None,
+        containerStyle: dict | None = None,
         readOnly: bool | None = None,
         marks: dict[str, dict[str, str]] | None = None,
         trailingZeros: bool | None = None,
@@ -594,7 +595,19 @@ class props(ApiValidator):
                 * Applies only to `media` props with a `variant` of `picture` or `video`.
                 * `scaleMode` takes precedence over `fullWidth`.
         * **`propStyle`**: `[dict]` = `None` &rarr; A dictionary of css styles to apply to the prop.
-            * **Note**: This will not be validated as part of the API spec, so use with caution.
+            * **Notes**:
+                * This will not be validated as part of the API spec, so use with caution.
+                * Styles target the actionable prop element (inside its container), so they still apply when `container` is `"none"`.
+                * Nested selectors are supported (e.g. `{"& .MuiSlider-root": {"width": "300px"}}`).
+                * Applies wherever the prop is placed in a `layout`, unless a layout item sets its own `propStyle`, which replaces (does not merge with) this one.
+                * Not supported by the `"nested"` selector variant or by `"coordinate"` props.
+        * **`containerStyle`**: `[dict]` = `None` &rarr; A dictionary of css styles to apply to the prop container (e.g. `{"width": "200px"}`).
+            * **Notes**:
+                * This will not be validated as part of the API spec, so use with caution.
+                * Applies wherever the prop is placed in a `layout`, unless a layout item sets its own `containerStyle` (or deprecated `style`), which replaces (does not merge with) this one.
+                * A layout item `width`/`height` overrides only the size and keeps the other rules of this `containerStyle`.
+                * Has no effect when `container` is `"none"`. Use `propStyle` instead.
+                * Prop containers have a default `minWidth` of `200px`. Set `minWidth` to render narrower containers.
         * **`readOnly`**: `[bool]` = `False` &rarr; Whether or not the prop is read-only.
             * **Notes**:
                 - Only applies to `"text"`, `"date"` and `"num"` props (`"field"` variant), and to `"selector"` props `"selector"` props (only the `"combobox"`, `"comboboxMulti"` and `"dualList"` variants).
@@ -686,6 +699,7 @@ class props(ApiValidator):
             "display",
             "allowFiltering",
             "container",
+            "containerStyle",
             "propStyle",
             "fullWidth",
             "placement",
@@ -1470,8 +1484,14 @@ class layout(ApiValidator):
         itemId: str | None = None,
         column: int | None = None,
         row: int | None = None,
+        width: str | int | float | None = None,
+        height: str | int | float | None = None,
+        maxWidthBy: str | None = None,
+        maxHeightBy: str | None = None,
+        container: str | None = None,
         style: dict | None = None,
         containerStyle: dict | None = None,
+        propStyle: dict | None = None,
         **kwargs,
     ):
         """
@@ -1494,20 +1514,64 @@ class layout(ApiValidator):
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`column`**: `[int]` = `None` &rarr; The column in which to place the prop in the current grid.
+            * **Note**: This sets the CSS `gridColumnStart` of the element. To make an element span several columns, use the `gridColumn` shorthand in `containerStyle` (items), `propStyle` (items whose `container` is `"none"`) or `style` (grids), e.g. `{"gridColumn": "span 2"}` or `{"gridColumn": "1 / -1"}`.
         * **`row`**: `[int]` = `None` &rarr; The row in which to place the prop in the current grid.
+            * **Note**: This sets the CSS `gridRowStart` of the element. To make an element span several rows, use the `gridRow` shorthand (e.g. `{"gridRow": "span 2"}`), as described for `column`.
+        * **`width`**: `[str | int | float]` = `None` &rarr; The width of the layout element.
+            * **Notes**:
+                * Any valid CSS width (e.g. `"200px"`, `"20rem"`, `"100%"`).
+                * For `"grid"` layouts, it defaults to `"auto"`.
+                * For `"item"` layouts, it only affects this placement of the prop. It is applied on top of the prop-level `containerStyle`, overriding only the size and keeping the other rules. A `width` set in the item `containerStyle` takes precedence.
+                * Numbers follow MUI `sx` conventions: values in `(0, 1]` are percentages, larger values are pixels. Prefer strings to avoid ambiguity.
+        * **`height`**: `[str | int | float]` = `None` &rarr; The height of the layout element.
+            * **Note**: Same rules as `width`.
+        * **`maxWidthBy`**: `[str]` = `"grid"` &rarr; The maximum width of the columns of a grid.
+            * **Accepted Values**:
+                * `"grid"`: Columns stretch to share the available width of the grid (CSS `1fr`).
+                * `"column"`: Columns are as wide as their widest element (CSS `auto`).
+            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`maxHeightBy`**: `[str]` = `"row"` &rarr; The maximum height of the rows of a grid.
+            * **Accepted Values**:
+                * `"row"`: Rows are as tall as their tallest element (CSS `auto`).
+                * `"grid"`: Rows stretch to share the available height of the grid (CSS `1fr`).
+            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`container`**: `[str]` = `None` &rarr; Overrides the prop `container` for this placement only.
+            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"none"`.
+            * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`style`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules.
-            * **Note**: In `"item"` layouts, the `style` is applied to the root of the prop container, while in `"grid"` layouts, it targets the CSS Grid layout level.
-        * **`containerStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the container element.
+            * **Notes**:
+                * In `"grid"` layouts, it targets the CSS Grid element and is applied last, so it can override the generated `gridTemplateColumns`, `gridTemplateRows`, `gap` and `gridAutoFlow`. Nested grids can span cells with `gridColumn`/`gridRow`.
+                * In `"item"` layouts, it is a deprecated alias of `containerStyle`, and it is ignored if `containerStyle` is set.
+        * **`containerStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the prop container element.
+            * **Notes**:
+                * This attribute applies exclusively to `"item"` layouts.
+                * The container element is the cell of the parent grid, so grid placement rules (e.g. `gridColumn`, `gridRow`, `gridArea`, `justifySelf`, `alignSelf`) work here.
+                * It replaces (does not merge with) the prop-level `containerStyle`, and only affects this placement of the prop.
+                * `gridColumnStart` and `gridRowStart` are always controlled by `column` and `row`. Use the `gridColumn`/`gridRow`/`gridArea` shorthands instead.
+                * It has no effect when the prop `container` is `"none"`. Use `propStyle` instead.
+                * Prop containers have a default `minWidth` of `200px`. Set `minWidth` to render narrower containers.
+                * Nested selectors are supported (e.g. `{"&:hover": {"borderColor": "#1976d2"}}`).
+        * **`propStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the prop element inside the container.
+            * **Notes**:
+                * This attribute applies exclusively to `"item"` layouts.
+                * It replaces (does not merge with) the prop-level `propStyle`, and only affects this placement of the prop.
         """
         passed_values = {k: v for k, v in locals().items() if (v is not None) and k != "kwargs"}
         required_fields = ["type"]
-        optional_fields = ["style", "containerStyle"]
+        optional_fields = ["style", "width", "height"]
         if type == "grid":
             required_fields += ["data"]
-            optional_fields += ["numColumns", "numRows", "column", "row"]
+            optional_fields += [
+                "numColumns",
+                "numRows",
+                "column",
+                "row",
+                "maxWidthBy",
+                "maxHeightBy",
+            ]
         elif type == "item":
             required_fields += ["itemId"]
-            optional_fields += ["column", "row"]
+            optional_fields += ["column", "row", "container", "containerStyle", "propStyle"]
         missing_required = pamda.difference(required_fields, list(passed_values.keys()))
         if len(missing_required) > 0:
             raise Exception(f"Missing required fields: {str(missing_required)}")
@@ -1516,6 +1580,9 @@ class layout(ApiValidator):
                 kwargs[k] = v
         accepted_values = {
             "type": ["grid", "item"],
+            "maxWidthBy": ["grid", "column"],
+            "maxHeightBy": ["row", "grid"],
+            "container": ["vertical", "horizontal", "titled", "untitled", "none"],
         }
         if isinstance(numRows, str):
             accepted_values["numRows"] = ["auto"]
