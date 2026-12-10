@@ -201,17 +201,19 @@ class props(ApiValidator):
                     * `"latLngInput"`: **Deprecated** alias of `"latLngMap"`, will be removed in `4.0.0`.
                     * `"latLngMap"`: A map popup to select a latitude and longitude by dragging its marker
                     * `"latLngPath"`: A map popup to build a path of latitude and longitude points by dragging its marker or entering coordinates manually
-        * **`container`**: `[str]` = `"vertical"` | `"none"` &rarr;
+        * **`container`**: `[str]` = `"vertical"` &rarr;
             * Specifies the type of prop container by selecting from predefined styles.
             * **Accepted Values**:
                 * `"vertical"`: A vertical layout where the prop `name` appears at the top inside the container.
-                * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right.
+                * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right. The `help` button, if any, follows the actionable prop.
                 * `"titled"`: Similar to the vertical container but without a background color, removing the embossed appearance of the prop.
-                * `"untitled"`: A slim container version without the prop `name` or `unit` label.
+                * `"untitled"`: Same as the vertical container, but without the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
                 * `"none"`: Removes the prop container entirely, disabling the display of the prop `name`, `help` button and `unit` label. Only the actionable prop is displayed.
             * **Notes**:
-                * This attribute applies to all props except the `"icon"` and `"iconCompact"` variants of the `"num"` prop.
-                * If left unspecified (i.e., `None`), the default is `"none"` for `"head"` props, and `"vertical"` for all others. As stated, the `"icon"` and `"iconCompact"` variants of the `"num"` prop are always set to `"none"`, regardless of this attribute.
+                * If left unspecified (i.e., `None`), the default is:
+                    * A dedicated borderless container for `"head"` props, as they display their own `name` and `help` button.
+                    * `"none"` for the `"icon"`, `"iconCompact"` and `"iconCompactAlt"` variants of all props but `"button"` and `"head"`.
+                    * `"vertical"` for all others.
                 * When the container is set to `"none"`, the `style` prop used at the `"item"` level of the `layout` becomes ineffective.
         * **`enabled`**: `[bool]` = `True` &rarr; Whether or not the prop will be enabled.
             * **Note**: This attribute applies to all props except `"head"` props.
@@ -567,13 +569,20 @@ class props(ApiValidator):
             * **Notes**: Applies to `"head"` props (all variants), the `icon` variants of various other props, and also `toggle`, `button`, and `selector` props.
         * **`activeSize`**: `[str]` = `None` &rarr; The size of the icon in the prop when it is active.
             * **Notes**: Applies to the `toggle` and `selector` props.
-        * **`placement`**: `[str]` = `None` &rarr; The placement of the prop.
+        * **`placement`**: `[str]` = `None` &rarr; The placement of the actionable prop within its container.
             * **Accepted Values**:
-                * `"start"`: The prop is placed at the start of the container.
-                * `"end"`: The prop is placed at the end of the container.
-                * `"top"`: The prop is placed at the top of the container.
-                * `"bottom"`: The prop is placed at the bottom of the container.
+                * `"topLeft"`: The prop is placed at the top left of the container.
+                * `"topCenter"`: The prop is placed at the top center of the container.
+                * `"topRight"`: The prop is placed at the top right of the container.
+                * `"left"`: The prop is placed at the center left of the container.
                 * `"center"`: The prop is placed at the center of the container.
+                * `"right"`: The prop is placed at the center right of the container.
+                * `"bottomLeft"`: The prop is placed at the bottom left of the container.
+                * `"bottomCenter"`: The prop is placed at the bottom center of the container.
+                * `"bottomRight"`: The prop is placed at the bottom right of the container.
+            * **Notes**:
+                * The placement is noticeable when the container is larger than the prop, e.g. when it is stretched by taller props in the same row of a `layout`.
+                * In `"untitled"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
         * **`fullWidth`**: `[bool]` = `None` &rarr; Whether or not the prop should take the full width of the container.
             * **Notes**:
                 * For `media` props, `fullWidth: True` expresses the same as `scaleMode: "fitWidth"`.
@@ -1514,9 +1523,9 @@ class layout(ApiValidator):
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`column`**: `[int]` = `None` &rarr; The column in which to place the prop in the current grid.
-            * **Note**: This sets the CSS `gridColumnStart` of the element. To make an element span several columns, use the `gridColumn` shorthand in `containerStyle` (items), `propStyle` (items whose `container` is `"none"`) or `style` (grids), e.g. `{"gridColumn": "span 2"}` or `{"gridColumn": "1 / -1"}`.
+            * **Note**: This sets the CSS `gridColumnStart` of the element. To make an element span several columns, use the `gridColumn` shorthand in `containerStyle` (items), `propStyle` (items whose `container` is `"none"`) or `style` (grids), e.g. `{"gridColumn": "2 / span 2"}` or `{"gridColumn": "1 / -1"}`. Include the start line in the shorthand instead of setting `column`: `"span 2"` puts the span in the start line, which `column` overwrites, so the element would span a single column.
         * **`row`**: `[int]` = `None` &rarr; The row in which to place the prop in the current grid.
-            * **Note**: This sets the CSS `gridRowStart` of the element. To make an element span several rows, use the `gridRow` shorthand (e.g. `{"gridRow": "span 2"}`), as described for `column`.
+            * **Note**: This sets the CSS `gridRowStart` of the element. To make an element span several rows, use the `gridRow` shorthand with its start line (e.g. `{"gridRow": "2 / span 2"}`), as described for `column`.
         * **`width`**: `[str | int | float]` = `None` &rarr; The width of the layout element.
             * **Notes**:
                 * Any valid CSS width (e.g. `"200px"`, `"20rem"`, `"100%"`).
