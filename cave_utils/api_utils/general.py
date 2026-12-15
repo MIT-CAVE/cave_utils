@@ -1493,6 +1493,8 @@ class layout(ApiValidator):
         itemId: str | None = None,
         column: int | None = None,
         row: int | None = None,
+        columnSpan: int | None = None,
+        rowSpan: int | None = None,
         width: str | int | float | None = None,
         height: str | int | float | None = None,
         maxWidthBy: str | None = None,
@@ -1512,20 +1514,29 @@ class layout(ApiValidator):
                 * `"item"`: A layout element where a prop is located.
         * **`numColumns`**: `[str | int]` = `"auto"` &rarr; The number of columns for the grid layout.
             * **Notes**:
-                * If `"auto"`, the number of columns will be calculated based on the number of items.
+                * If `"auto"`, the number of columns will be calculated based on the number of items, including the columns their placements and spans need.
+                * The root grid of a pane or modal defaults to `1` instead. Set it (or `"auto"`) when its items use more than one column.
+                * If an item is placed or spans past the last column, the browser adds implicit columns sized to their content, which breaks the layout. The validator warns about it.
                 * This attribute applies exclusively to `"grid"` layouts.
         * **`numRows`**: `[str | int]` = `"auto"` &rarr; The number of rows for the grid layout.
             * **Notes**:
-                * If `"auto"`, the number of rows will be calculated based on the number of items.
+                * If `"auto"`, the number of rows will be calculated based on the number of items, including the rows their placements and spans need.
                 * This attribute applies exclusively to `"grid"` layouts.
         * **`data`**: `[dict]` = `None` &rarr; The data for the layout.
             * **Note**: This attribute applies exclusively to `"grid"` layouts.
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
-        * **`column`**: `[int]` = `None` &rarr; The column in which to place the prop in the current grid.
-            * **Note**: This sets the CSS `gridColumnStart` of the element. To make an element span several columns, use the `gridColumn` shorthand in `containerStyle` (items), `propStyle` (items whose `container` is `"none"`) or `style` (grids), e.g. `{"gridColumn": "2 / span 2"}` or `{"gridColumn": "1 / -1"}`. Include the start line in the shorthand instead of setting `column`: `"span 2"` puts the span in the start line, which `column` overwrites, so the element would span a single column.
-        * **`row`**: `[int]` = `None` &rarr; The row in which to place the prop in the current grid.
-            * **Note**: This sets the CSS `gridRowStart` of the element. To make an element span several rows, use the `gridRow` shorthand with its start line (e.g. `{"gridRow": "2 / span 2"}`), as described for `column`.
+        * **`column`**: `[int]` = `None` &rarr; The column in which to place the element in the current grid.
+            * **Note**: Without it, the element is auto-placed in the next free cell.
+        * **`row`**: `[int]` = `None` &rarr; The row in which to place the element in the current grid.
+            * **Note**: Without it, the element is auto-placed in the next free cell.
+        * **`columnSpan`**: `[int]` = `None` &rarr; The number of columns the element spans, starting at `column`.
+            * **Notes**:
+                * Must be a positive integer.
+                * Without `column`, the spanning element is auto-placed.
+                * This is the preferred way to span columns. Grid placement in a style (see `containerStyle`) overrides it line by line.
+        * **`rowSpan`**: `[int]` = `None` &rarr; The number of rows the element spans, starting at `row`.
+            * **Note**: Same rules as `columnSpan`.
         * **`width`**: `[str | int | float]` = `None` &rarr; The width of the layout element.
             * **Notes**:
                 * Any valid CSS width (e.g. `"200px"`, `"20rem"`, `"100%"`).
@@ -1549,14 +1560,20 @@ class layout(ApiValidator):
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`style`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules.
             * **Notes**:
-                * In `"grid"` layouts, it targets the CSS Grid element and is applied last, so it can override the generated `gridTemplateColumns`, `gridTemplateRows`, `gap` and `gridAutoFlow`. Nested grids can span cells with `gridColumn`/`gridRow`.
+                * In `"grid"` layouts, it targets the CSS Grid element and is applied last, so it can override the generated `gridTemplateColumns`, `gridTemplateRows`, `gap` and `gridAutoFlow`. Its grid placement (e.g. `gridColumn`, `gridArea`) places the nested grid in its parent, as described for `containerStyle`.
                 * In `"item"` layouts, it is a deprecated alias of `containerStyle`, and it is ignored if `containerStyle` is set.
         * **`containerStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the prop container element.
             * **Notes**:
                 * This attribute applies exclusively to `"item"` layouts.
                 * The container element is the cell of the parent grid, so grid placement rules (e.g. `gridColumn`, `gridRow`, `gridArea`, `justifySelf`, `alignSelf`) work here.
                 * It replaces (does not merge with) the prop-level `containerStyle`, and only affects this placement of the prop.
-                * `gridColumnStart` and `gridRowStart` are always controlled by `column` and `row`. Use the `gridColumn`/`gridRow`/`gridArea` shorthands instead.
+                * Grid placement is resolved line by line (each axis has a start and an end line). From lowest to highest priority: the prop-level style, the `column`/`row`/`columnSpan`/`rowSpan` keys, then this style. Each source replaces only the lines it sets:
+                    * `{"gridColumn": "3 / span 1"}` overrides both lines of `column`/`columnSpan`.
+                    * `{"gridColumn": "span 2"}` (a bare span) sets only the end line, so it combines with `column`.
+                    * `{"gridColumnEnd": "span 3"}` keeps the start from `column`.
+                    * `{"gridArea": "kpi"}` sets all four lines.
+                * Within this style, the more specific property wins regardless of key order: `gridArea` < `gridColumn`/`gridRow` < `gridColumnStart`/`gridColumnEnd`/`gridRowStart`/`gridRowEnd`.
+                * Malformed placement values (e.g. `"1 / 2 / 3"`) are ignored, as browsers do, with a warning in development.
                 * It has no effect when the prop `container` is `"none"`. Use `propStyle` instead.
                 * Prop containers have a default `minWidth` of `200px`. Set `minWidth` to render narrower containers.
                 * Nested selectors are supported (e.g. `{"&:hover": {"borderColor": "#1976d2"}}`).
@@ -1564,6 +1581,7 @@ class layout(ApiValidator):
             * **Notes**:
                 * This attribute applies exclusively to `"item"` layouts.
                 * It replaces (does not merge with) the prop-level `propStyle`, and only affects this placement of the prop.
+                * When the prop `container` is `"none"`, the prop element is the cell of the parent grid, so grid placement works here, with the same rules as in `containerStyle`. Otherwise, grid placement here has no effect (the container is the cell), and a warning is shown in development.
         """
         passed_values = {k: v for k, v in locals().items() if (v is not None) and k != "kwargs"}
         required_fields = ["type"]
@@ -1575,12 +1593,22 @@ class layout(ApiValidator):
                 "numRows",
                 "column",
                 "row",
+                "columnSpan",
+                "rowSpan",
                 "maxWidthBy",
                 "maxHeightBy",
             ]
         elif type == "item":
             required_fields += ["itemId"]
-            optional_fields += ["column", "row", "container", "containerStyle", "propStyle"]
+            optional_fields += [
+                "column",
+                "row",
+                "columnSpan",
+                "rowSpan",
+                "container",
+                "containerStyle",
+                "propStyle",
+            ]
         missing_required = pamda.difference(required_fields, list(passed_values.keys()))
         if len(missing_required) > 0:
             raise Exception(f"Missing required fields: {str(missing_required)}")
@@ -1603,8 +1631,17 @@ class layout(ApiValidator):
         }
 
     def __extend_spec__(self, **kwargs):
+        # Only the root grid of a pane or modal defaults to a single column
+        default_num_columns = kwargs.pop("default_num_columns", "auto")
+        for field in ["columnSpan", "rowSpan"]:
+            span = self.data.get(field)
+            if span is not None and span < 1:
+                self.__error__(
+                    path=[field], msg=f"`{field}` ({span}) must be a positive integer"
+                )
         layout_type = self.data.get("type", None)
         if layout_type == "grid":
+            self.__check_overflow__(default_num_columns)
             for field, value in self.data.get("data", {}).items():
                 layout(data=value, log=self.log, prepend_path=["data", field], **kwargs)
         if layout_type == "item":
@@ -1614,6 +1651,45 @@ class layout(ApiValidator):
                 self.__error__(
                     msg=f"`itemId` ({item_id}) does not match any valid prop ids {prop_id_list}"
                 )
+
+    def __check_overflow__(self, default_num_columns):
+        """
+        Warns when the children of a grid need more columns or rows than a fixed
+        `numColumns`/`numRows`. Browsers add the missing tracks as implicit ones,
+        sized to their content. Only the `column`/`row`/`columnSpan`/`rowSpan`
+        keys are checked: the renderer also warns about style placement.
+        """
+        children = [
+            child for child in self.data.get("data", {}).values() if isinstance(child, dict)
+        ]
+        for start_key, span_key, num_key, default, plural in [
+            ("column", "columnSpan", "numColumns", default_num_columns, "columns"),
+            ("row", "rowSpan", "numRows", "auto", "rows"),
+        ]:
+            declared = self.data.get(num_key, default)
+            if not isinstance(declared, int):
+                continue
+            needed = 0
+            for child in children:
+                start = child.get(start_key)
+                span = child.get(span_key)
+                span = span if isinstance(span, int) and span > 0 else 1
+                is_placed = isinstance(start, int) and start > 0
+                needed = max(needed, start + span - 1 if is_placed else span)
+            if needed <= declared:
+                continue
+            default_note = (
+                f" (`{num_key}` is not set, and the root grid of a pane or modal defaults to 1)"
+                if num_key not in self.data
+                else ""
+            )
+            self.__warn__(
+                msg=(
+                    f"This grid has {declared} {plural}{default_note}, but its items need "
+                    f"{needed}. The extra {plural} are added as implicit tracks, sized to "
+                    f'their content. Set `{num_key}` to {needed} or `"auto"`.'
+                ),
+            )
 
 
 @type_enforced.Enforcer
