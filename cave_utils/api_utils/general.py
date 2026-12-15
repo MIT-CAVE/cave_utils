@@ -1635,7 +1635,8 @@ class layout(ApiValidator):
         default_num_columns = kwargs.pop("default_num_columns", "auto")
         for field in ["columnSpan", "rowSpan"]:
             span = self.data.get(field)
-            if span is not None and span < 1:
+            # `bool` is a subclass of `int`, so the type check accepts it
+            if span is not None and (isinstance(span, bool) or span < 1):
                 self.__error__(
                     path=[field], msg=f"`{field}` ({span}) must be a positive integer"
                 )

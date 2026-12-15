@@ -54,7 +54,7 @@ def test_span_keys_are_accepted_on_items_and_grids():
     assert validate_pane(layout) == []
 
 
-@pytest.mark.parametrize("span", [0, -1])
+@pytest.mark.parametrize("span", [0, -1, True, False])
 @pytest.mark.parametrize("key", ["columnSpan", "rowSpan"])
 def test_spans_must_be_positive(key, span):
     log = validate_pane(grid({"a": item("a", **{key: span})}, numColumns=3))
