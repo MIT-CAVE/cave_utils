@@ -1701,9 +1701,7 @@ class layout(ApiValidator):
             span = self.data.get(field)
             # `bool` is a subclass of `int`, so the type check accepts it
             if span is not None and (isinstance(span, bool) or span < 1):
-                self.__error__(
-                    path=[field], msg=f"`{field}` ({span}) must be a positive integer"
-                )
+                self.__error__(path=[field], msg=f"`{field}` ({span}) must be a positive integer")
         layout_type = self.data.get("type", None)
         if layout_type == "grid":
             self.__check_overflow__(default_num_columns)

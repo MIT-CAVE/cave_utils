@@ -16,7 +16,20 @@ SETTINGS = {"iconUrl": "https://react-icons.mitcave.com/5.4.0"}
 PROPS = {key: {"name": key.upper(), "type": "text"} for key in ["a", "b", "c"]}
 
 
+def get_item_ids(layout):
+    if layout.get("type") == "item":
+        return {layout["itemId"]}
+    return set().union(*[get_item_ids(child) for child in layout.get("data", {}).values()])
+
+
 def validate_pane(layout):
+    # Props the layout does not use are hidden, so they do not trigger the warning about
+    # props left out of a layout (MIT-CAVE/cave_utils#126)
+    listed = get_item_ids(layout)
+    props = {
+        key: {**prop, **({} if key in listed else {"display": False})}
+        for key, prop in PROPS.items()
+    }
     session_data = {
         "settings": SETTINGS,
         "panes": {
@@ -24,7 +37,7 @@ def validate_pane(layout):
             "data": {
                 "p": {
                     "name": "P",
-                    "props": PROPS,
+                    "props": props,
                     "values": {key: "x" for key in PROPS},
                     "layout": layout,
                 }
@@ -87,9 +100,7 @@ def test_auto_placed_span_wider_than_the_grid_warns():
 
 
 def test_overflow_past_a_fixed_num_rows_warns():
-    log = validate_pane(
-        grid({"a": item("a", row=2, rowSpan=2)}, numColumns="auto", numRows=2)
-    )
+    log = validate_pane(grid({"a": item("a", row=2, rowSpan=2)}, numColumns="auto", numRows=2))
     assert len(log) == 1
     assert "has 2 rows, but its items need 3" in log[0]["msg"]
 
