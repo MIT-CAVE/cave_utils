@@ -1483,6 +1483,61 @@ class props_slider_scaleParams(ApiValidator):
             self.__error__(msg="`base` must be specified for an exponential scale")
 
 
+def get_unlisted_prop_ids(layout_data: dict, props_data: dict) -> list[str]:
+    """
+    Returns the ids of the props that a layout does not show: those it does not list and
+    that no grid without `data` has room for. Props with `display: False` are left out.
+
+    Grids without `data` take the unlisted props in the order of `props_data`, and are
+    filled in the order of their layout. With both `numColumns` and `numRows` fixed, a
+    grid takes one prop per cell; otherwise it takes all the props left.
+    """
+    item_ids = set()
+    fill_grids = []
+
+    def collect(node):
+        if not isinstance(node, dict):
+            return
+        if node.get("type") == "item":
+            item_ids.add(node.get("itemId"))
+        elif node.get("type") == "grid":
+            if node.get("data") is None:
+                fill_grids.append(node)
+            else:
+                for child in node["data"].values():
+                    collect(child)
+
+    collect(layout_data)
+    remaining = [
+        prop_id
+        for prop_id, prop in props_data.items()
+        if prop_id not in item_ids and prop.get("display", True) is not False
+    ]
+    for grid in fill_grids:
+        num_columns, num_rows = grid.get("numColumns", "auto"), grid.get("numRows", "auto")
+        if isinstance(num_columns, int) and isinstance(num_rows, int):
+            remaining = remaining[num_columns * num_rows :]
+        else:
+            remaining = []
+    return remaining
+
+
+def warn_unlisted_props(validator: ApiValidator, layout_data: dict, props_data: dict):
+    """
+    Warns about the props that a layout does not show (see `get_unlisted_prop_ids`).
+    """
+    unlisted = get_unlisted_prop_ids(layout_data, props_data)
+    if unlisted:
+        validator.__warn__(
+            path=["layout"],
+            msg=(
+                f"Props {unlisted} are not shown: the `layout` does not list them, and no grid "
+                "without `data` has room for them. List them, make room in a grid without "
+                "`data`, or set their `display` to `False`."
+            ),
+        )
+
+
 @type_enforced.Enforcer
 class layout(ApiValidator):
     @staticmethod
@@ -1519,8 +1574,15 @@ class layout(ApiValidator):
             * **Notes**:
                 * If `"auto"`, the number of rows will be calculated based on the number of items.
                 * This attribute applies exclusively to `"grid"` layouts.
-        * **`data`**: `[dict]` = `None` &rarr; The data for the layout.
-            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`data`**: `[dict]` = `None` &rarr; The layout elements in the grid, keyed by id.
+            * **Notes**:
+                * This attribute applies exclusively to `"grid"` layouts.
+                * Props that the layout does not list are not shown, unless a grid without `data` has room for them. The validator warns about them. Props with `display: False` are never shown.
+                * A grid without `data` shows the props that the layout does not list, in the order of `props`:
+                    * With both `numColumns` and `numRows` fixed, it shows one prop per cell and leaves the rest to the next grid without `data`.
+                    * Otherwise, it shows all the props left.
+                    * Grids without `data` are filled in layout order: the elements of each grid in the order of its `data`, entering nested grids as they come.
+                * A pane, map feature or global output without a `layout` shows all its props in a single grid without `data`.
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`column`**: `[int]` = `None` &rarr; The column in which to place the prop in the current grid.
@@ -1570,8 +1632,8 @@ class layout(ApiValidator):
         required_fields = ["type"]
         optional_fields = ["style", "width", "height"]
         if type == "grid":
-            required_fields += ["data"]
             optional_fields += [
+                "data",
                 "numColumns",
                 "numRows",
                 "column",

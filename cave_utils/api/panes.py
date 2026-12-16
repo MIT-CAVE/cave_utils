@@ -5,7 +5,7 @@ facilitate interaction with actionable data.
 """
 
 from cave_utils.api_utils.validator_utils import ApiValidator, CustomKeyValidator
-from cave_utils.api_utils.general import props, values, layout
+from cave_utils.api_utils.general import props, values, layout, warn_unlisted_props
 import type_enforced
 
 
@@ -104,6 +104,7 @@ class panes_data_star(ApiValidator):
                 prop_id_list=list(props_data.keys()),
                 **kwargs,
             )
+            warn_unlisted_props(self, layout_data, props_data)
 
 
 @type_enforced.Enforcer
