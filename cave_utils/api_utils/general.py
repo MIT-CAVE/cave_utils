@@ -208,10 +208,11 @@ class props(ApiValidator):
                 * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right. The `help` button, if any, follows the actionable prop.
                 * `"titled"`: Similar to the vertical container but without a background color, removing the embossed appearance of the prop.
                 * `"untitled"`: Same as the vertical container, but without the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
+                * `"minimal"`: A borderless container without background, padding, or the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
                 * `"none"`: Removes the prop container entirely, disabling the display of the prop `name`, `help` button and `unit` label. Only the actionable prop is displayed.
             * **Notes**:
                 * If left unspecified (i.e., `None`), the default is:
-                    * A dedicated borderless container for `"head"` props, as they display their own `name` and `help` button.
+                    * `"minimal"` for `"head"` props, as they display their own `name` and `help` button.
                     * `"none"` for the `"icon"`, `"iconCompact"` and `"iconCompactAlt"` variants of all props but `"button"` and `"head"`.
                     * `"vertical"` for all others.
                 * When the container is set to `"none"`, the `style` prop used at the `"item"` level of the `layout` becomes ineffective.
@@ -582,7 +583,7 @@ class props(ApiValidator):
                 * `"bottomRight"`: The prop is placed at the bottom right of the container.
             * **Notes**:
                 * The placement is noticeable when the container is larger than the prop, e.g. when it is stretched by taller props in the same row of a `layout`.
-                * In `"untitled"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
+                * In `"untitled"`, `"minimal"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
         * **`fullWidth`**: `[bool]` = `None` &rarr; Whether or not the prop should take the full width of the container.
             * **Notes**:
                 * For `media` props, `fullWidth: True` expresses the same as `scaleMode: "fitWidth"`.
@@ -902,7 +903,7 @@ class props(ApiValidator):
                     "media",
                     "coordinate",
                 ],
-                "container": ["vertical", "horizontal", "titled", "untitled", "none"],
+                "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
                 "direction": ["row", "column"],
                 "views": view_options_dict.get(date_variant, []),
                 "defaultView": view_options_dict.get(date_variant, []),
@@ -1545,7 +1546,7 @@ class layout(ApiValidator):
                 * `"grid"`: Rows stretch to share the available height of the grid (CSS `1fr`).
             * **Note**: This attribute applies exclusively to `"grid"` layouts.
         * **`container`**: `[str]` = `None` &rarr; Overrides the prop `container` for this placement only.
-            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"none"`.
+            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"minimal"`, `"none"`.
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`style`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules.
             * **Notes**:
@@ -1591,7 +1592,7 @@ class layout(ApiValidator):
             "type": ["grid", "item"],
             "maxWidthBy": ["grid", "column"],
             "maxHeightBy": ["row", "grid"],
-            "container": ["vertical", "horizontal", "titled", "untitled", "none"],
+            "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
         }
         if isinstance(numRows, str):
             accepted_values["numRows"] = ["auto"]
