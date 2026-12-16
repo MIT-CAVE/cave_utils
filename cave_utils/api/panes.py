@@ -102,6 +102,9 @@ class panes_data_star(ApiValidator):
                 log=self.log,
                 prepend_path=["layout"],
                 prop_id_list=list(props_data.keys()),
+                # Panes and modals render their root grid with a single column
+                # unless `numColumns` is set
+                default_num_columns=1,
                 **kwargs,
             )
 
