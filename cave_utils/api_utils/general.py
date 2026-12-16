@@ -1516,7 +1516,7 @@ class layout(ApiValidator):
             * **Notes**:
                 * If `"auto"`, the number of columns will be calculated based on the number of items, including the columns their placements and spans need.
                 * The root grid of a pane or modal defaults to `1` instead. Set it (or `"auto"`) when its items use more than one column.
-                * If an item is placed or spans past the last column, the browser adds implicit columns sized to their content, which breaks the layout. The validator warns about it.
+                * If an item is placed or spans past the last column, the browser adds implicit columns sized to their content, outside the sizing set by `maxWidthBy`. In a width-constrained container, they shrink to the minimum width of their props. The validator warns about it.
                 * This attribute applies exclusively to `"grid"` layouts.
         * **`numRows`**: `[str | int]` = `"auto"` &rarr; The number of rows for the grid layout.
             * **Notes**:
@@ -1548,6 +1548,7 @@ class layout(ApiValidator):
         * **`maxWidthBy`**: `[str]` = `"grid"` &rarr; The maximum width of the columns of a grid.
             * **Accepted Values**:
                 * `"grid"`: Columns stretch to share the available width of the grid (CSS `1fr`).
+                    * **Note**: In a grid sized to its content (e.g. a pane), every column grows to the width of the widest one. Use `"column"` when column contents differ in width.
                 * `"column"`: Columns are as wide as their widest element (CSS `auto`).
             * **Note**: This attribute applies exclusively to `"grid"` layouts.
         * **`maxHeightBy`**: `[str]` = `"row"` &rarr; The maximum height of the rows of a grid.
