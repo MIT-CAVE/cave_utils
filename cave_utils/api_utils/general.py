@@ -208,10 +208,11 @@ class props(ApiValidator):
                 * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right. The `help` button, if any, follows the actionable prop.
                 * `"titled"`: Similar to the vertical container but without a background color, removing the embossed appearance of the prop.
                 * `"untitled"`: Same as the vertical container, but without the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
+                * `"minimal"`: A borderless container without background, padding, or the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
                 * `"none"`: Removes the prop container entirely, disabling the display of the prop `name`, `help` button and `unit` label. Only the actionable prop is displayed.
             * **Notes**:
                 * If left unspecified (i.e., `None`), the default is:
-                    * A dedicated borderless container for `"head"` props, as they display their own `name` and `help` button.
+                    * `"minimal"` for `"head"` props, as they display their own `name` and `help` button.
                     * `"none"` for the `"icon"`, `"iconCompact"` and `"iconCompactAlt"` variants of all props but `"button"` and `"head"`.
                     * `"vertical"` for all others.
                 * When the container is set to `"none"`, the `style` prop used at the `"item"` level of the `layout` becomes ineffective.
@@ -582,7 +583,7 @@ class props(ApiValidator):
                 * `"bottomRight"`: The prop is placed at the bottom right of the container.
             * **Notes**:
                 * The placement is noticeable when the container is larger than the prop, e.g. when it is stretched by taller props in the same row of a `layout`.
-                * In `"untitled"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
+                * In `"untitled"`, `"minimal"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
         * **`fullWidth`**: `[bool]` = `None` &rarr; Whether or not the prop should take the full width of the container.
             * **Notes**:
                 * For `media` props, `fullWidth: True` expresses the same as `scaleMode: "fitWidth"`.
@@ -902,7 +903,7 @@ class props(ApiValidator):
                     "media",
                     "coordinate",
                 ],
-                "container": ["vertical", "horizontal", "titled", "untitled", "none"],
+                "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
                 "direction": ["row", "column"],
                 "views": view_options_dict.get(date_variant, []),
                 "defaultView": view_options_dict.get(date_variant, []),
@@ -1482,6 +1483,61 @@ class props_slider_scaleParams(ApiValidator):
             self.__error__(msg="`base` must be specified for an exponential scale")
 
 
+def get_unlisted_prop_ids(layout_data: dict, props_data: dict) -> list[str]:
+    """
+    Returns the ids of the props that a layout does not show: those it does not list and
+    that no grid without `data` has room for. Props with `display: False` are left out.
+
+    Grids without `data` take the unlisted props in the order of `props_data`, and are
+    filled in the order of their layout. With both `numColumns` and `numRows` fixed, a
+    grid takes one prop per cell; otherwise it takes all the props left.
+    """
+    item_ids = set()
+    fill_grids = []
+
+    def collect(node):
+        if not isinstance(node, dict):
+            return
+        if node.get("type") == "item":
+            item_ids.add(node.get("itemId"))
+        elif node.get("type") == "grid":
+            if node.get("data") is None:
+                fill_grids.append(node)
+            else:
+                for child in node["data"].values():
+                    collect(child)
+
+    collect(layout_data)
+    remaining = [
+        prop_id
+        for prop_id, prop in props_data.items()
+        if prop_id not in item_ids and prop.get("display", True) is not False
+    ]
+    for grid in fill_grids:
+        num_columns, num_rows = grid.get("numColumns", "auto"), grid.get("numRows", "auto")
+        if isinstance(num_columns, int) and isinstance(num_rows, int):
+            remaining = remaining[num_columns * num_rows :]
+        else:
+            remaining = []
+    return remaining
+
+
+def warn_unlisted_props(validator: ApiValidator, layout_data: dict, props_data: dict):
+    """
+    Warns about the props that a layout does not show (see `get_unlisted_prop_ids`).
+    """
+    unlisted = get_unlisted_prop_ids(layout_data, props_data)
+    if unlisted:
+        validator.__warn__(
+            path=["layout"],
+            msg=(
+                f"Props {unlisted} are not shown: the `layout` does not list them, and no grid "
+                "without `data` has room for them. List them, make room in a grid without "
+                "`data`, or set their `display` to `False`."
+            ),
+        )
+
+
 @type_enforced.Enforcer
 class layout(ApiValidator):
     @staticmethod
@@ -1522,8 +1578,15 @@ class layout(ApiValidator):
             * **Notes**:
                 * If `"auto"`, the number of rows will be calculated based on the number of items, including the rows their placements and spans need.
                 * This attribute applies exclusively to `"grid"` layouts.
-        * **`data`**: `[dict]` = `None` &rarr; The data for the layout.
-            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`data`**: `[dict]` = `None` &rarr; The layout elements in the grid, keyed by id.
+            * **Notes**:
+                * This attribute applies exclusively to `"grid"` layouts.
+                * Props that the layout does not list are not shown, unless a grid without `data` has room for them. The validator warns about them. Props with `display: False` are never shown.
+                * A grid without `data` shows the props that the layout does not list, in the order of `props`:
+                    * With both `numColumns` and `numRows` fixed, it shows one prop per cell and leaves the rest to the next grid without `data`.
+                    * Otherwise, it shows all the props left.
+                    * Grids without `data` are filled in layout order: the elements of each grid in the order of its `data`, entering nested grids as they come.
+                * A pane, map feature or global output without a `layout` shows all its props in a single grid without `data`.
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`column`**: `[int]` = `None` &rarr; The column in which to place the element in the current grid.
@@ -1557,7 +1620,7 @@ class layout(ApiValidator):
                 * `"grid"`: Rows stretch to share the available height of the grid (CSS `1fr`).
             * **Note**: This attribute applies exclusively to `"grid"` layouts.
         * **`container`**: `[str]` = `None` &rarr; Overrides the prop `container` for this placement only.
-            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"none"`.
+            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"minimal"`, `"none"`.
             * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`style`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules.
             * **Notes**:
@@ -1588,8 +1651,8 @@ class layout(ApiValidator):
         required_fields = ["type"]
         optional_fields = ["style", "width", "height"]
         if type == "grid":
-            required_fields += ["data"]
             optional_fields += [
+                "data",
                 "numColumns",
                 "numRows",
                 "column",
@@ -1620,7 +1683,7 @@ class layout(ApiValidator):
             "type": ["grid", "item"],
             "maxWidthBy": ["grid", "column"],
             "maxHeightBy": ["row", "grid"],
-            "container": ["vertical", "horizontal", "titled", "untitled", "none"],
+            "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
         }
         if isinstance(numRows, str):
             accepted_values["numRows"] = ["auto"]

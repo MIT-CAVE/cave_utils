@@ -4,7 +4,7 @@ These outputs should be general to the entire application and they can be compar
 """
 
 from cave_utils.api_utils.validator_utils import ApiValidator, CustomKeyValidator
-from cave_utils.api_utils.general import props, values, layout
+from cave_utils.api_utils.general import props, values, layout, warn_unlisted_props
 import type_enforced
 
 
@@ -57,3 +57,4 @@ class globalOutputs(ApiValidator):
                 prop_id_list=list(props_data.keys()),
                 **kwargs,
             )
+            warn_unlisted_props(self, layout_data, props_data)
