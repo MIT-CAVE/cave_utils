@@ -3,7 +3,7 @@ Create visualizations for your map, including `arc`s, `node`s, and `geo`s, and c
 """
 
 from cave_utils.api_utils.validator_utils import ApiValidator, CustomKeyValidator
-from cave_utils.api_utils.general import props, valueLists, layout
+from cave_utils.api_utils.general import props, valueLists, layout, warn_unlisted_props
 import type_enforced
 from pamda import pamda
 
@@ -105,6 +105,7 @@ class mapFeatures_data_star(ApiValidator):
                 prop_id_list=list(props_data.keys()),
                 **kwargs,
             )
+            warn_unlisted_props(self, layout_data, props_data)
         if self.data.get("type") in ["geo", "arc"]:
             geoJson_data = self.data.get("geoJson")
             if geoJson_data is not None:
