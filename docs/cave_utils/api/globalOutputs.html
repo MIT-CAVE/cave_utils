@@ -46,46 +46,60 @@
 <footer>
 <select id="version-selector">
     <option value="latest">latest</option>
-        <option value="3.7.0">3.7.0</option>
-        <option value="3.6.0">3.6.0</option>
-        <option value="3.5.7">3.5.7</option>
-        <option value="3.4.4">3.4.4</option>
-        <option value="3.3.0">3.3.0</option>
-        <option value="3.2.0">3.2.0</option>
-        <option value="3.1.0">3.1.0</option>
-        <option value="3.0.0">3.0.0</option>
-        <option value="2.3.0">2.3.0</option>
-        <option value="2.2.1">2.2.1</option>
-        <option value="2.1.2">2.1.2</option>
-        <option value="2.0.5">2.0.5</option>
-        <option value="1.6.1">1.6.1</option>
 </select>
 <script>
     var split_at = "/docs/";
     if (window.location.href.includes('github.io')) {
         split_at = "github.io/cave_utils/";
     }
+    var base_url = window.location.href.split(split_at)[0] + split_at;
+
     // Set the currently selected option to be equivalent to that of the url version.
     var version = 'latest';
     var version_path = window.location.href.split(split_at)[1];
-    if (version_path.includes('/')) {
-        if (version_path.split('/')[0].match(/^\d+\.\d+\.\d+$/)) {
-            version = version_path.split('/')[0];
+    if (version_path && version_path.includes('/')) {
+        var potential_version = version_path.split('/')[0];
+        if (potential_version.match(/^\d+\.\d+\.\d+$/)) {
+            version = potential_version;
         }
     }
-    document.getElementById('version-selector').value = version;
 
-    document.getElementById('version-selector').onchange = function() {
-        var version = this.value;
-        if (version == 'latest') {
-            var new_url = '';
-        } else {
-            var new_url = version + '/';
-        }
-        var url = window.location.href.split(split_at)[0] + split_at + new_url + 'index.html';
-        console.log(url);
-        window.location.href = url;
+    var selector = document.getElementById('version-selector');
+
+    function populateVersions(versions) {
+        selector.innerHTML = '<option value="latest">latest</option>';
+        versions.forEach(function(v) {
+            var opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            selector.appendChild(opt);
+        });
+        selector.value = version;
     }
+
+    // Load versions.js via script tag (works seamlessly across file://, localhost, and GitHub Pages with zero CORS restrictions)
+    var script = document.createElement('script');
+    script.src = base_url + 'versions.js';
+    script.onload = function() {
+        if (window.DOC_VERSIONS) {
+            populateVersions(window.DOC_VERSIONS);
+        }
+    };
+    script.onerror = function() {
+        // Fallback to fetch versions.json if versions.js is not loaded
+        fetch(base_url + 'versions.json')
+            .then(function(r) { return r.json(); })
+            .then(populateVersions)
+            .catch(function(e) { console.warn('Could not load doc versions:', e); });
+    };
+    document.head.appendChild(script);
+
+    selector.onchange = function() {
+        var selectedVersion = this.value;
+        var new_url = (selectedVersion === 'latest') ? '' : selectedVersion + '/';
+        var url = window.location.href.split(split_at)[0] + split_at + new_url + 'index.html';
+        window.location.href = url;
+    };
 </script>
 </footer>
 
@@ -116,7 +130,7 @@
 </span><span id="L-4"><a href="#L-4"><span class="linenos"> 4</span></a><span class="sd">&quot;&quot;&quot;</span>
 </span><span id="L-5"><a href="#L-5"><span class="linenos"> 5</span></a>
 </span><span id="L-6"><a href="#L-6"><span class="linenos"> 6</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.validator_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">ApiValidator</span><span class="p">,</span> <span class="n">CustomKeyValidator</span>
-</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.general</span><span class="w"> </span><span class="kn">import</span> <span class="n">props</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">layout</span>
+</span><span id="L-7"><a href="#L-7"><span class="linenos"> 7</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.general</span><span class="w"> </span><span class="kn">import</span> <span class="n">props</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">layout</span><span class="p">,</span> <span class="n">warn_unlisted_props</span>
 </span><span id="L-8"><a href="#L-8"><span class="linenos"> 8</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">type_enforced</span>
 </span><span id="L-9"><a href="#L-9"><span class="linenos"> 9</span></a>
 </span><span id="L-10"><a href="#L-10"><span class="linenos">10</span></a>
@@ -169,6 +183,7 @@
 </span><span id="L-57"><a href="#L-57"><span class="linenos">57</span></a>                <span class="n">prop_id_list</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">props_data</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
 </span><span id="L-58"><a href="#L-58"><span class="linenos">58</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 </span><span id="L-59"><a href="#L-59"><span class="linenos">59</span></a>            <span class="p">)</span>
+</span><span id="L-60"><a href="#L-60"><span class="linenos">60</span></a>            <span class="n">warn_unlisted_props</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layout_data</span><span class="p">,</span> <span class="n">props_data</span><span class="p">)</span>
 </span></pre></div>
 
 
@@ -234,6 +249,7 @@
 </span><span id="globalOutputs-58"><a href="#globalOutputs-58"><span class="linenos">58</span></a>                <span class="n">prop_id_list</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">props_data</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
 </span><span id="globalOutputs-59"><a href="#globalOutputs-59"><span class="linenos">59</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 </span><span id="globalOutputs-60"><a href="#globalOutputs-60"><span class="linenos">60</span></a>            <span class="p">)</span>
+</span><span id="globalOutputs-61"><a href="#globalOutputs-61"><span class="linenos">61</span></a>            <span class="n">warn_unlisted_props</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layout_data</span><span class="p">,</span> <span class="n">props_data</span><span class="p">)</span>
 </span></pre></div>
 
 

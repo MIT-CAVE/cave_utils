@@ -64,46 +64,60 @@
 <footer>
 <select id="version-selector">
     <option value="latest">latest</option>
-        <option value="3.7.0">3.7.0</option>
-        <option value="3.6.0">3.6.0</option>
-        <option value="3.5.7">3.5.7</option>
-        <option value="3.4.4">3.4.4</option>
-        <option value="3.3.0">3.3.0</option>
-        <option value="3.2.0">3.2.0</option>
-        <option value="3.1.0">3.1.0</option>
-        <option value="3.0.0">3.0.0</option>
-        <option value="2.3.0">2.3.0</option>
-        <option value="2.2.1">2.2.1</option>
-        <option value="2.1.2">2.1.2</option>
-        <option value="2.0.5">2.0.5</option>
-        <option value="1.6.1">1.6.1</option>
 </select>
 <script>
     var split_at = "/docs/";
     if (window.location.href.includes('github.io')) {
         split_at = "github.io/cave_utils/";
     }
+    var base_url = window.location.href.split(split_at)[0] + split_at;
+
     // Set the currently selected option to be equivalent to that of the url version.
     var version = 'latest';
     var version_path = window.location.href.split(split_at)[1];
-    if (version_path.includes('/')) {
-        if (version_path.split('/')[0].match(/^\d+\.\d+\.\d+$/)) {
-            version = version_path.split('/')[0];
+    if (version_path && version_path.includes('/')) {
+        var potential_version = version_path.split('/')[0];
+        if (potential_version.match(/^\d+\.\d+\.\d+$/)) {
+            version = potential_version;
         }
     }
-    document.getElementById('version-selector').value = version;
 
-    document.getElementById('version-selector').onchange = function() {
-        var version = this.value;
-        if (version == 'latest') {
-            var new_url = '';
-        } else {
-            var new_url = version + '/';
-        }
-        var url = window.location.href.split(split_at)[0] + split_at + new_url + 'index.html';
-        console.log(url);
-        window.location.href = url;
+    var selector = document.getElementById('version-selector');
+
+    function populateVersions(versions) {
+        selector.innerHTML = '<option value="latest">latest</option>';
+        versions.forEach(function(v) {
+            var opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            selector.appendChild(opt);
+        });
+        selector.value = version;
     }
+
+    // Load versions.js via script tag (works seamlessly across file://, localhost, and GitHub Pages with zero CORS restrictions)
+    var script = document.createElement('script');
+    script.src = base_url + 'versions.js';
+    script.onload = function() {
+        if (window.DOC_VERSIONS) {
+            populateVersions(window.DOC_VERSIONS);
+        }
+    };
+    script.onerror = function() {
+        // Fallback to fetch versions.json if versions.js is not loaded
+        fetch(base_url + 'versions.json')
+            .then(function(r) { return r.json(); })
+            .then(populateVersions)
+            .catch(function(e) { console.warn('Could not load doc versions:', e); });
+    };
+    document.head.appendChild(script);
+
+    selector.onchange = function() {
+        var selectedVersion = this.value;
+        var new_url = (selectedVersion === 'latest') ? '' : selectedVersion + '/';
+        var url = window.location.href.split(split_at)[0] + split_at + new_url + 'index.html';
+        window.location.href = url;
+    };
 </script>
 </footer>
 
@@ -135,7 +149,7 @@ facilitate interaction with actionable data.</p>
 </span><span id="L-5"><a href="#L-5"><span class="linenos">  5</span></a><span class="sd">&quot;&quot;&quot;</span>
 </span><span id="L-6"><a href="#L-6"><span class="linenos">  6</span></a>
 </span><span id="L-7"><a href="#L-7"><span class="linenos">  7</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.validator_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">ApiValidator</span><span class="p">,</span> <span class="n">CustomKeyValidator</span>
-</span><span id="L-8"><a href="#L-8"><span class="linenos">  8</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.general</span><span class="w"> </span><span class="kn">import</span> <span class="n">props</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">layout</span>
+</span><span id="L-8"><a href="#L-8"><span class="linenos">  8</span></a><span class="kn">from</span><span class="w"> </span><span class="nn">cave_utils.api_utils.general</span><span class="w"> </span><span class="kn">import</span> <span class="n">props</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">layout</span><span class="p">,</span> <span class="n">warn_unlisted_props</span>
 </span><span id="L-9"><a href="#L-9"><span class="linenos">  9</span></a><span class="kn">import</span><span class="w"> </span><span class="nn">type_enforced</span>
 </span><span id="L-10"><a href="#L-10"><span class="linenos"> 10</span></a>
 </span><span id="L-11"><a href="#L-11"><span class="linenos"> 11</span></a>
@@ -232,52 +246,56 @@ facilitate interaction with actionable data.</p>
 </span><span id="L-102"><a href="#L-102"><span class="linenos">102</span></a>                <span class="n">log</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">,</span>
 </span><span id="L-103"><a href="#L-103"><span class="linenos">103</span></a>                <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;layout&quot;</span><span class="p">],</span>
 </span><span id="L-104"><a href="#L-104"><span class="linenos">104</span></a>                <span class="n">prop_id_list</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">props_data</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
-</span><span id="L-105"><a href="#L-105"><span class="linenos">105</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-</span><span id="L-106"><a href="#L-106"><span class="linenos">106</span></a>            <span class="p">)</span>
-</span><span id="L-107"><a href="#L-107"><span class="linenos">107</span></a>
-</span><span id="L-108"><a href="#L-108"><span class="linenos">108</span></a>
-</span><span id="L-109"><a href="#L-109"><span class="linenos">109</span></a><span class="nd">@type_enforced</span><span class="o">.</span><span class="n">Enforcer</span>
-</span><span id="L-110"><a href="#L-110"><span class="linenos">110</span></a><span class="k">class</span><span class="w"> </span><span class="nc">panes_paneState_star</span><span class="p">(</span><span class="n">ApiValidator</span><span class="p">):</span>
-</span><span id="L-111"><a href="#L-111"><span class="linenos">111</span></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="L-112"><a href="#L-112"><span class="linenos">112</span></a><span class="sd">    The pane state data is located under the path **`panes.paneState.*.*`**.</span>
-</span><span id="L-113"><a href="#L-113"><span class="linenos">113</span></a><span class="sd">    &quot;&quot;&quot;</span>
-</span><span id="L-114"><a href="#L-114"><span class="linenos">114</span></a>
-</span><span id="L-115"><a href="#L-115"><span class="linenos">115</span></a>    <span class="nd">@staticmethod</span>
-</span><span id="L-116"><a href="#L-116"><span class="linenos">116</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-</span><span id="L-117"><a href="#L-117"><span class="linenos">117</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="L-118"><a href="#L-118"><span class="linenos">118</span></a><span class="sd">        Arguments:</span>
-</span><span id="L-119"><a href="#L-119"><span class="linenos">119</span></a>
-</span><span id="L-120"><a href="#L-120"><span class="linenos">120</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
-</span><span id="L-121"><a href="#L-121"><span class="linenos">121</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="L-122"><a href="#L-122"><span class="linenos">122</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
-</span><span id="L-123"><a href="#L-123"><span class="linenos">123</span></a><span class="sd">            * **Accepted Values**:</span>
-</span><span id="L-124"><a href="#L-124"><span class="linenos">124</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="L-125"><a href="#L-125"><span class="linenos">125</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
-</span><span id="L-126"><a href="#L-126"><span class="linenos">126</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="L-127"><a href="#L-127"><span class="linenos">127</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
-</span><span id="L-128"><a href="#L-128"><span class="linenos">128</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
-</span><span id="L-129"><a href="#L-129"><span class="linenos">129</span></a><span class="sd">            * **Notes**:</span>
-</span><span id="L-130"><a href="#L-130"><span class="linenos">130</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="L-131"><a href="#L-131"><span class="linenos">131</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
-</span><span id="L-132"><a href="#L-132"><span class="linenos">132</span></a><span class="sd">        &quot;&quot;&quot;</span>
-</span><span id="L-133"><a href="#L-133"><span class="linenos">133</span></a>        <span class="k">return</span> <span class="p">{</span>
-</span><span id="L-134"><a href="#L-134"><span class="linenos">134</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
-</span><span id="L-135"><a href="#L-135"><span class="linenos">135</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="L-136"><a href="#L-136"><span class="linenos">136</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
-</span><span id="L-137"><a href="#L-137"><span class="linenos">137</span></a>            <span class="p">},</span>
-</span><span id="L-138"><a href="#L-138"><span class="linenos">138</span></a>        <span class="p">}</span>
-</span><span id="L-139"><a href="#L-139"><span class="linenos">139</span></a>
-</span><span id="L-140"><a href="#L-140"><span class="linenos">140</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">__extend_spec__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-</span><span id="L-141"><a href="#L-141"><span class="linenos">141</span></a>        <span class="nb">open</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;open&quot;</span><span class="p">)</span>
-</span><span id="L-142"><a href="#L-142"><span class="linenos">142</span></a>        <span class="k">if</span> <span class="nb">open</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="L-143"><a href="#L-143"><span class="linenos">143</span></a>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;pane&quot;</span><span class="p">:</span>
-</span><span id="L-144"><a href="#L-144"><span class="linenos">144</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_subset_valid__</span><span class="p">(</span>
-</span><span id="L-145"><a href="#L-145"><span class="linenos">145</span></a>                    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="nb">open</span><span class="p">],</span>
-</span><span id="L-146"><a href="#L-146"><span class="linenos">146</span></a>                    <span class="n">valid_values</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pane_keys&quot;</span><span class="p">),</span>
-</span><span id="L-147"><a href="#L-147"><span class="linenos">147</span></a>                    <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">],</span>
-</span><span id="L-148"><a href="#L-148"><span class="linenos">148</span></a>                <span class="p">)</span>
-</span><span id="L-149"><a href="#L-149"><span class="linenos">149</span></a>            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;feature&quot;</span><span class="p">:</span>
-</span><span id="L-150"><a href="#L-150"><span class="linenos">150</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_type__</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="nb">open</span><span class="p">,</span> <span class="n">check_type</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">])</span>
+</span><span id="L-105"><a href="#L-105"><span class="linenos">105</span></a>                <span class="c1"># Panes and modals render their root grid with a single column</span>
+</span><span id="L-106"><a href="#L-106"><span class="linenos">106</span></a>                <span class="c1"># unless `numColumns` is set</span>
+</span><span id="L-107"><a href="#L-107"><span class="linenos">107</span></a>                <span class="n">default_num_columns</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+</span><span id="L-108"><a href="#L-108"><span class="linenos">108</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+</span><span id="L-109"><a href="#L-109"><span class="linenos">109</span></a>            <span class="p">)</span>
+</span><span id="L-110"><a href="#L-110"><span class="linenos">110</span></a>            <span class="n">warn_unlisted_props</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layout_data</span><span class="p">,</span> <span class="n">props_data</span><span class="p">)</span>
+</span><span id="L-111"><a href="#L-111"><span class="linenos">111</span></a>
+</span><span id="L-112"><a href="#L-112"><span class="linenos">112</span></a>
+</span><span id="L-113"><a href="#L-113"><span class="linenos">113</span></a><span class="nd">@type_enforced</span><span class="o">.</span><span class="n">Enforcer</span>
+</span><span id="L-114"><a href="#L-114"><span class="linenos">114</span></a><span class="k">class</span><span class="w"> </span><span class="nc">panes_paneState_star</span><span class="p">(</span><span class="n">ApiValidator</span><span class="p">):</span>
+</span><span id="L-115"><a href="#L-115"><span class="linenos">115</span></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="L-116"><a href="#L-116"><span class="linenos">116</span></a><span class="sd">    The pane state data is located under the path **`panes.paneState.*.*`**.</span>
+</span><span id="L-117"><a href="#L-117"><span class="linenos">117</span></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="L-118"><a href="#L-118"><span class="linenos">118</span></a>
+</span><span id="L-119"><a href="#L-119"><span class="linenos">119</span></a>    <span class="nd">@staticmethod</span>
+</span><span id="L-120"><a href="#L-120"><span class="linenos">120</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="L-121"><a href="#L-121"><span class="linenos">121</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="L-122"><a href="#L-122"><span class="linenos">122</span></a><span class="sd">        Arguments:</span>
+</span><span id="L-123"><a href="#L-123"><span class="linenos">123</span></a>
+</span><span id="L-124"><a href="#L-124"><span class="linenos">124</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
+</span><span id="L-125"><a href="#L-125"><span class="linenos">125</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="L-126"><a href="#L-126"><span class="linenos">126</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
+</span><span id="L-127"><a href="#L-127"><span class="linenos">127</span></a><span class="sd">            * **Accepted Values**:</span>
+</span><span id="L-128"><a href="#L-128"><span class="linenos">128</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="L-129"><a href="#L-129"><span class="linenos">129</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
+</span><span id="L-130"><a href="#L-130"><span class="linenos">130</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="L-131"><a href="#L-131"><span class="linenos">131</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
+</span><span id="L-132"><a href="#L-132"><span class="linenos">132</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
+</span><span id="L-133"><a href="#L-133"><span class="linenos">133</span></a><span class="sd">            * **Notes**:</span>
+</span><span id="L-134"><a href="#L-134"><span class="linenos">134</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="L-135"><a href="#L-135"><span class="linenos">135</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
+</span><span id="L-136"><a href="#L-136"><span class="linenos">136</span></a><span class="sd">        &quot;&quot;&quot;</span>
+</span><span id="L-137"><a href="#L-137"><span class="linenos">137</span></a>        <span class="k">return</span> <span class="p">{</span>
+</span><span id="L-138"><a href="#L-138"><span class="linenos">138</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
+</span><span id="L-139"><a href="#L-139"><span class="linenos">139</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="L-140"><a href="#L-140"><span class="linenos">140</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
+</span><span id="L-141"><a href="#L-141"><span class="linenos">141</span></a>            <span class="p">},</span>
+</span><span id="L-142"><a href="#L-142"><span class="linenos">142</span></a>        <span class="p">}</span>
+</span><span id="L-143"><a href="#L-143"><span class="linenos">143</span></a>
+</span><span id="L-144"><a href="#L-144"><span class="linenos">144</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">__extend_spec__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="L-145"><a href="#L-145"><span class="linenos">145</span></a>        <span class="nb">open</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;open&quot;</span><span class="p">)</span>
+</span><span id="L-146"><a href="#L-146"><span class="linenos">146</span></a>        <span class="k">if</span> <span class="nb">open</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="L-147"><a href="#L-147"><span class="linenos">147</span></a>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;pane&quot;</span><span class="p">:</span>
+</span><span id="L-148"><a href="#L-148"><span class="linenos">148</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_subset_valid__</span><span class="p">(</span>
+</span><span id="L-149"><a href="#L-149"><span class="linenos">149</span></a>                    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="nb">open</span><span class="p">],</span>
+</span><span id="L-150"><a href="#L-150"><span class="linenos">150</span></a>                    <span class="n">valid_values</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pane_keys&quot;</span><span class="p">),</span>
+</span><span id="L-151"><a href="#L-151"><span class="linenos">151</span></a>                    <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">],</span>
+</span><span id="L-152"><a href="#L-152"><span class="linenos">152</span></a>                <span class="p">)</span>
+</span><span id="L-153"><a href="#L-153"><span class="linenos">153</span></a>            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;feature&quot;</span><span class="p">:</span>
+</span><span id="L-154"><a href="#L-154"><span class="linenos">154</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_type__</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="nb">open</span><span class="p">,</span> <span class="n">check_type</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">])</span>
 </span></pre></div>
 
 
@@ -463,8 +481,12 @@ facilitate interaction with actionable data.</p>
 </span><span id="panes_data_star-103"><a href="#panes_data_star-103"><span class="linenos">103</span></a>                <span class="n">log</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">,</span>
 </span><span id="panes_data_star-104"><a href="#panes_data_star-104"><span class="linenos">104</span></a>                <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;layout&quot;</span><span class="p">],</span>
 </span><span id="panes_data_star-105"><a href="#panes_data_star-105"><span class="linenos">105</span></a>                <span class="n">prop_id_list</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">props_data</span><span class="o">.</span><span class="n">keys</span><span class="p">()),</span>
-</span><span id="panes_data_star-106"><a href="#panes_data_star-106"><span class="linenos">106</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
-</span><span id="panes_data_star-107"><a href="#panes_data_star-107"><span class="linenos">107</span></a>            <span class="p">)</span>
+</span><span id="panes_data_star-106"><a href="#panes_data_star-106"><span class="linenos">106</span></a>                <span class="c1"># Panes and modals render their root grid with a single column</span>
+</span><span id="panes_data_star-107"><a href="#panes_data_star-107"><span class="linenos">107</span></a>                <span class="c1"># unless `numColumns` is set</span>
+</span><span id="panes_data_star-108"><a href="#panes_data_star-108"><span class="linenos">108</span></a>                <span class="n">default_num_columns</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+</span><span id="panes_data_star-109"><a href="#panes_data_star-109"><span class="linenos">109</span></a>                <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+</span><span id="panes_data_star-110"><a href="#panes_data_star-110"><span class="linenos">110</span></a>            <span class="p">)</span>
+</span><span id="panes_data_star-111"><a href="#panes_data_star-111"><span class="linenos">111</span></a>            <span class="n">warn_unlisted_props</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">layout_data</span><span class="p">,</span> <span class="n">props_data</span><span class="p">)</span>
 </span></pre></div>
 
 
@@ -550,48 +572,48 @@ facilitate interaction with actionable data.</p>
 
     </div>
     <a class="headerlink" href="#panes_paneState_star"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="panes_paneState_star-110"><a href="#panes_paneState_star-110"><span class="linenos">110</span></a><span class="nd">@type_enforced</span><span class="o">.</span><span class="n">Enforcer</span>
-</span><span id="panes_paneState_star-111"><a href="#panes_paneState_star-111"><span class="linenos">111</span></a><span class="k">class</span><span class="w"> </span><span class="nc">panes_paneState_star</span><span class="p">(</span><span class="n">ApiValidator</span><span class="p">):</span>
-</span><span id="panes_paneState_star-112"><a href="#panes_paneState_star-112"><span class="linenos">112</span></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star-113"><a href="#panes_paneState_star-113"><span class="linenos">113</span></a><span class="sd">    The pane state data is located under the path **`panes.paneState.*.*`**.</span>
-</span><span id="panes_paneState_star-114"><a href="#panes_paneState_star-114"><span class="linenos">114</span></a><span class="sd">    &quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star-115"><a href="#panes_paneState_star-115"><span class="linenos">115</span></a>
-</span><span id="panes_paneState_star-116"><a href="#panes_paneState_star-116"><span class="linenos">116</span></a>    <span class="nd">@staticmethod</span>
-</span><span id="panes_paneState_star-117"><a href="#panes_paneState_star-117"><span class="linenos">117</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-</span><span id="panes_paneState_star-118"><a href="#panes_paneState_star-118"><span class="linenos">118</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star-119"><a href="#panes_paneState_star-119"><span class="linenos">119</span></a><span class="sd">        Arguments:</span>
-</span><span id="panes_paneState_star-120"><a href="#panes_paneState_star-120"><span class="linenos">120</span></a>
-</span><span id="panes_paneState_star-121"><a href="#panes_paneState_star-121"><span class="linenos">121</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
-</span><span id="panes_paneState_star-122"><a href="#panes_paneState_star-122"><span class="linenos">122</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="panes_paneState_star-123"><a href="#panes_paneState_star-123"><span class="linenos">123</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
-</span><span id="panes_paneState_star-124"><a href="#panes_paneState_star-124"><span class="linenos">124</span></a><span class="sd">            * **Accepted Values**:</span>
-</span><span id="panes_paneState_star-125"><a href="#panes_paneState_star-125"><span class="linenos">125</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="panes_paneState_star-126"><a href="#panes_paneState_star-126"><span class="linenos">126</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
-</span><span id="panes_paneState_star-127"><a href="#panes_paneState_star-127"><span class="linenos">127</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="panes_paneState_star-128"><a href="#panes_paneState_star-128"><span class="linenos">128</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
-</span><span id="panes_paneState_star-129"><a href="#panes_paneState_star-129"><span class="linenos">129</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
-</span><span id="panes_paneState_star-130"><a href="#panes_paneState_star-130"><span class="linenos">130</span></a><span class="sd">            * **Notes**:</span>
-</span><span id="panes_paneState_star-131"><a href="#panes_paneState_star-131"><span class="linenos">131</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="panes_paneState_star-132"><a href="#panes_paneState_star-132"><span class="linenos">132</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
-</span><span id="panes_paneState_star-133"><a href="#panes_paneState_star-133"><span class="linenos">133</span></a><span class="sd">        &quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star-134"><a href="#panes_paneState_star-134"><span class="linenos">134</span></a>        <span class="k">return</span> <span class="p">{</span>
-</span><span id="panes_paneState_star-135"><a href="#panes_paneState_star-135"><span class="linenos">135</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
-</span><span id="panes_paneState_star-136"><a href="#panes_paneState_star-136"><span class="linenos">136</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="panes_paneState_star-137"><a href="#panes_paneState_star-137"><span class="linenos">137</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
-</span><span id="panes_paneState_star-138"><a href="#panes_paneState_star-138"><span class="linenos">138</span></a>            <span class="p">},</span>
-</span><span id="panes_paneState_star-139"><a href="#panes_paneState_star-139"><span class="linenos">139</span></a>        <span class="p">}</span>
-</span><span id="panes_paneState_star-140"><a href="#panes_paneState_star-140"><span class="linenos">140</span></a>
-</span><span id="panes_paneState_star-141"><a href="#panes_paneState_star-141"><span class="linenos">141</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">__extend_spec__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-</span><span id="panes_paneState_star-142"><a href="#panes_paneState_star-142"><span class="linenos">142</span></a>        <span class="nb">open</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;open&quot;</span><span class="p">)</span>
-</span><span id="panes_paneState_star-143"><a href="#panes_paneState_star-143"><span class="linenos">143</span></a>        <span class="k">if</span> <span class="nb">open</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="panes_paneState_star-144"><a href="#panes_paneState_star-144"><span class="linenos">144</span></a>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;pane&quot;</span><span class="p">:</span>
-</span><span id="panes_paneState_star-145"><a href="#panes_paneState_star-145"><span class="linenos">145</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_subset_valid__</span><span class="p">(</span>
-</span><span id="panes_paneState_star-146"><a href="#panes_paneState_star-146"><span class="linenos">146</span></a>                    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="nb">open</span><span class="p">],</span>
-</span><span id="panes_paneState_star-147"><a href="#panes_paneState_star-147"><span class="linenos">147</span></a>                    <span class="n">valid_values</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pane_keys&quot;</span><span class="p">),</span>
-</span><span id="panes_paneState_star-148"><a href="#panes_paneState_star-148"><span class="linenos">148</span></a>                    <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">],</span>
-</span><span id="panes_paneState_star-149"><a href="#panes_paneState_star-149"><span class="linenos">149</span></a>                <span class="p">)</span>
-</span><span id="panes_paneState_star-150"><a href="#panes_paneState_star-150"><span class="linenos">150</span></a>            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;feature&quot;</span><span class="p">:</span>
-</span><span id="panes_paneState_star-151"><a href="#panes_paneState_star-151"><span class="linenos">151</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_type__</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="nb">open</span><span class="p">,</span> <span class="n">check_type</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">])</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="panes_paneState_star-114"><a href="#panes_paneState_star-114"><span class="linenos">114</span></a><span class="nd">@type_enforced</span><span class="o">.</span><span class="n">Enforcer</span>
+</span><span id="panes_paneState_star-115"><a href="#panes_paneState_star-115"><span class="linenos">115</span></a><span class="k">class</span><span class="w"> </span><span class="nc">panes_paneState_star</span><span class="p">(</span><span class="n">ApiValidator</span><span class="p">):</span>
+</span><span id="panes_paneState_star-116"><a href="#panes_paneState_star-116"><span class="linenos">116</span></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star-117"><a href="#panes_paneState_star-117"><span class="linenos">117</span></a><span class="sd">    The pane state data is located under the path **`panes.paneState.*.*`**.</span>
+</span><span id="panes_paneState_star-118"><a href="#panes_paneState_star-118"><span class="linenos">118</span></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star-119"><a href="#panes_paneState_star-119"><span class="linenos">119</span></a>
+</span><span id="panes_paneState_star-120"><a href="#panes_paneState_star-120"><span class="linenos">120</span></a>    <span class="nd">@staticmethod</span>
+</span><span id="panes_paneState_star-121"><a href="#panes_paneState_star-121"><span class="linenos">121</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="panes_paneState_star-122"><a href="#panes_paneState_star-122"><span class="linenos">122</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star-123"><a href="#panes_paneState_star-123"><span class="linenos">123</span></a><span class="sd">        Arguments:</span>
+</span><span id="panes_paneState_star-124"><a href="#panes_paneState_star-124"><span class="linenos">124</span></a>
+</span><span id="panes_paneState_star-125"><a href="#panes_paneState_star-125"><span class="linenos">125</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
+</span><span id="panes_paneState_star-126"><a href="#panes_paneState_star-126"><span class="linenos">126</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="panes_paneState_star-127"><a href="#panes_paneState_star-127"><span class="linenos">127</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
+</span><span id="panes_paneState_star-128"><a href="#panes_paneState_star-128"><span class="linenos">128</span></a><span class="sd">            * **Accepted Values**:</span>
+</span><span id="panes_paneState_star-129"><a href="#panes_paneState_star-129"><span class="linenos">129</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="panes_paneState_star-130"><a href="#panes_paneState_star-130"><span class="linenos">130</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
+</span><span id="panes_paneState_star-131"><a href="#panes_paneState_star-131"><span class="linenos">131</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="panes_paneState_star-132"><a href="#panes_paneState_star-132"><span class="linenos">132</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
+</span><span id="panes_paneState_star-133"><a href="#panes_paneState_star-133"><span class="linenos">133</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
+</span><span id="panes_paneState_star-134"><a href="#panes_paneState_star-134"><span class="linenos">134</span></a><span class="sd">            * **Notes**:</span>
+</span><span id="panes_paneState_star-135"><a href="#panes_paneState_star-135"><span class="linenos">135</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="panes_paneState_star-136"><a href="#panes_paneState_star-136"><span class="linenos">136</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
+</span><span id="panes_paneState_star-137"><a href="#panes_paneState_star-137"><span class="linenos">137</span></a><span class="sd">        &quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star-138"><a href="#panes_paneState_star-138"><span class="linenos">138</span></a>        <span class="k">return</span> <span class="p">{</span>
+</span><span id="panes_paneState_star-139"><a href="#panes_paneState_star-139"><span class="linenos">139</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
+</span><span id="panes_paneState_star-140"><a href="#panes_paneState_star-140"><span class="linenos">140</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="panes_paneState_star-141"><a href="#panes_paneState_star-141"><span class="linenos">141</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
+</span><span id="panes_paneState_star-142"><a href="#panes_paneState_star-142"><span class="linenos">142</span></a>            <span class="p">},</span>
+</span><span id="panes_paneState_star-143"><a href="#panes_paneState_star-143"><span class="linenos">143</span></a>        <span class="p">}</span>
+</span><span id="panes_paneState_star-144"><a href="#panes_paneState_star-144"><span class="linenos">144</span></a>
+</span><span id="panes_paneState_star-145"><a href="#panes_paneState_star-145"><span class="linenos">145</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">__extend_spec__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="panes_paneState_star-146"><a href="#panes_paneState_star-146"><span class="linenos">146</span></a>        <span class="nb">open</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;open&quot;</span><span class="p">)</span>
+</span><span id="panes_paneState_star-147"><a href="#panes_paneState_star-147"><span class="linenos">147</span></a>        <span class="k">if</span> <span class="nb">open</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="panes_paneState_star-148"><a href="#panes_paneState_star-148"><span class="linenos">148</span></a>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;pane&quot;</span><span class="p">:</span>
+</span><span id="panes_paneState_star-149"><a href="#panes_paneState_star-149"><span class="linenos">149</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_subset_valid__</span><span class="p">(</span>
+</span><span id="panes_paneState_star-150"><a href="#panes_paneState_star-150"><span class="linenos">150</span></a>                    <span class="n">subset</span><span class="o">=</span><span class="p">[</span><span class="nb">open</span><span class="p">],</span>
+</span><span id="panes_paneState_star-151"><a href="#panes_paneState_star-151"><span class="linenos">151</span></a>                    <span class="n">valid_values</span><span class="o">=</span><span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;pane_keys&quot;</span><span class="p">),</span>
+</span><span id="panes_paneState_star-152"><a href="#panes_paneState_star-152"><span class="linenos">152</span></a>                    <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">],</span>
+</span><span id="panes_paneState_star-153"><a href="#panes_paneState_star-153"><span class="linenos">153</span></a>                <span class="p">)</span>
+</span><span id="panes_paneState_star-154"><a href="#panes_paneState_star-154"><span class="linenos">154</span></a>            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;type&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="s2">&quot;feature&quot;</span><span class="p">:</span>
+</span><span id="panes_paneState_star-155"><a href="#panes_paneState_star-155"><span class="linenos">155</span></a>                <span class="bp">self</span><span class="o">.</span><span class="n">__check_type__</span><span class="p">(</span><span class="n">value</span><span class="o">=</span><span class="nb">open</span><span class="p">,</span> <span class="n">check_type</span><span class="o">=</span><span class="nb">dict</span><span class="p">,</span> <span class="n">prepend_path</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;open&quot;</span><span class="p">])</span>
 </span></pre></div>
 
 
@@ -611,30 +633,30 @@ facilitate interaction with actionable data.</p>
 
     </div>
     <a class="headerlink" href="#panes_paneState_star.spec"></a>
-            <div class="pdoc-code codehilite"><pre><span></span><span id="panes_paneState_star.spec-116"><a href="#panes_paneState_star.spec-116"><span class="linenos">116</span></a>    <span class="nd">@staticmethod</span>
-</span><span id="panes_paneState_star.spec-117"><a href="#panes_paneState_star.spec-117"><span class="linenos">117</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-</span><span id="panes_paneState_star.spec-118"><a href="#panes_paneState_star.spec-118"><span class="linenos">118</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star.spec-119"><a href="#panes_paneState_star.spec-119"><span class="linenos">119</span></a><span class="sd">        Arguments:</span>
-</span><span id="panes_paneState_star.spec-120"><a href="#panes_paneState_star.spec-120"><span class="linenos">120</span></a>
-</span><span id="panes_paneState_star.spec-121"><a href="#panes_paneState_star.spec-121"><span class="linenos">121</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
-</span><span id="panes_paneState_star.spec-122"><a href="#panes_paneState_star.spec-122"><span class="linenos">122</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="panes_paneState_star.spec-123"><a href="#panes_paneState_star.spec-123"><span class="linenos">123</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
-</span><span id="panes_paneState_star.spec-124"><a href="#panes_paneState_star.spec-124"><span class="linenos">124</span></a><span class="sd">            * **Accepted Values**:</span>
-</span><span id="panes_paneState_star.spec-125"><a href="#panes_paneState_star.spec-125"><span class="linenos">125</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
-</span><span id="panes_paneState_star.spec-126"><a href="#panes_paneState_star.spec-126"><span class="linenos">126</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
-</span><span id="panes_paneState_star.spec-127"><a href="#panes_paneState_star.spec-127"><span class="linenos">127</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="panes_paneState_star.spec-128"><a href="#panes_paneState_star.spec-128"><span class="linenos">128</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
-</span><span id="panes_paneState_star.spec-129"><a href="#panes_paneState_star.spec-129"><span class="linenos">129</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
-</span><span id="panes_paneState_star.spec-130"><a href="#panes_paneState_star.spec-130"><span class="linenos">130</span></a><span class="sd">            * **Notes**:</span>
-</span><span id="panes_paneState_star.spec-131"><a href="#panes_paneState_star.spec-131"><span class="linenos">131</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
-</span><span id="panes_paneState_star.spec-132"><a href="#panes_paneState_star.spec-132"><span class="linenos">132</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
-</span><span id="panes_paneState_star.spec-133"><a href="#panes_paneState_star.spec-133"><span class="linenos">133</span></a><span class="sd">        &quot;&quot;&quot;</span>
-</span><span id="panes_paneState_star.spec-134"><a href="#panes_paneState_star.spec-134"><span class="linenos">134</span></a>        <span class="k">return</span> <span class="p">{</span>
-</span><span id="panes_paneState_star.spec-135"><a href="#panes_paneState_star.spec-135"><span class="linenos">135</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
-</span><span id="panes_paneState_star.spec-136"><a href="#panes_paneState_star.spec-136"><span class="linenos">136</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
-</span><span id="panes_paneState_star.spec-137"><a href="#panes_paneState_star.spec-137"><span class="linenos">137</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
-</span><span id="panes_paneState_star.spec-138"><a href="#panes_paneState_star.spec-138"><span class="linenos">138</span></a>            <span class="p">},</span>
-</span><span id="panes_paneState_star.spec-139"><a href="#panes_paneState_star.spec-139"><span class="linenos">139</span></a>        <span class="p">}</span>
+            <div class="pdoc-code codehilite"><pre><span></span><span id="panes_paneState_star.spec-120"><a href="#panes_paneState_star.spec-120"><span class="linenos">120</span></a>    <span class="nd">@staticmethod</span>
+</span><span id="panes_paneState_star.spec-121"><a href="#panes_paneState_star.spec-121"><span class="linenos">121</span></a>    <span class="k">def</span><span class="w"> </span><span class="nf">spec</span><span class="p">(</span><span class="nb">type</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="nb">open</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">pin</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+</span><span id="panes_paneState_star.spec-122"><a href="#panes_paneState_star.spec-122"><span class="linenos">122</span></a><span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star.spec-123"><a href="#panes_paneState_star.spec-123"><span class="linenos">123</span></a><span class="sd">        Arguments:</span>
+</span><span id="panes_paneState_star.spec-124"><a href="#panes_paneState_star.spec-124"><span class="linenos">124</span></a>
+</span><span id="panes_paneState_star.spec-125"><a href="#panes_paneState_star.spec-125"><span class="linenos">125</span></a><span class="sd">        * **`pin`**: `[bool]` = `False` &amp;rarr; Whether or not the pane is pinned.</span>
+</span><span id="panes_paneState_star.spec-126"><a href="#panes_paneState_star.spec-126"><span class="linenos">126</span></a><span class="sd">            * **Note**: Only used for panes located on `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="panes_paneState_star.spec-127"><a href="#panes_paneState_star.spec-127"><span class="linenos">127</span></a><span class="sd">        * **`type`**: `[str]` = `&quot;pane&quot;` &amp;rarr; The context that activated the current visible pane.</span>
+</span><span id="panes_paneState_star.spec-128"><a href="#panes_paneState_star.spec-128"><span class="linenos">128</span></a><span class="sd">            * **Accepted Values**:</span>
+</span><span id="panes_paneState_star.spec-129"><a href="#panes_paneState_star.spec-129"><span class="linenos">129</span></a><span class="sd">                * `&quot;pane&quot;`: A pane triggered from the `&quot;left&quot;` or `&quot;right&quot;` side app bars.</span>
+</span><span id="panes_paneState_star.spec-130"><a href="#panes_paneState_star.spec-130"><span class="linenos">130</span></a><span class="sd">                * `&quot;feature&quot;`: Map feature data is displayed in the `&quot;center&quot;` of the screen.</span>
+</span><span id="panes_paneState_star.spec-131"><a href="#panes_paneState_star.spec-131"><span class="linenos">131</span></a><span class="sd">            * **Note**: In the vast majority of use cases, the `type` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="panes_paneState_star.spec-132"><a href="#panes_paneState_star.spec-132"><span class="linenos">132</span></a><span class="sd">        * **`open`**: `[str | dict]` = `None` &amp;rarr;</span>
+</span><span id="panes_paneState_star.spec-133"><a href="#panes_paneState_star.spec-133"><span class="linenos">133</span></a><span class="sd">            * The id of the open pane or a dictionary containing data related to a specific datapoint of a map feature.</span>
+</span><span id="panes_paneState_star.spec-134"><a href="#panes_paneState_star.spec-134"><span class="linenos">134</span></a><span class="sd">            * **Notes**:</span>
+</span><span id="panes_paneState_star.spec-135"><a href="#panes_paneState_star.spec-135"><span class="linenos">135</span></a><span class="sd">                * In the vast majority of use cases, the `open` attribute is not relevant to the design of the CAVE App, as its primary purpose is to store temporary UI state during user interactions. Nevertheless, a CAVE App designer has the option to prepopulate it if required.</span>
+</span><span id="panes_paneState_star.spec-136"><a href="#panes_paneState_star.spec-136"><span class="linenos">136</span></a><span class="sd">                * For validation purposes or in advanced use cases, this attribute must correspond with the id (i.e., the dictionary key) of a pane located under `panes.data` when `type` is set to `&quot;pane&quot;`.</span>
+</span><span id="panes_paneState_star.spec-137"><a href="#panes_paneState_star.spec-137"><span class="linenos">137</span></a><span class="sd">        &quot;&quot;&quot;</span>
+</span><span id="panes_paneState_star.spec-138"><a href="#panes_paneState_star.spec-138"><span class="linenos">138</span></a>        <span class="k">return</span> <span class="p">{</span>
+</span><span id="panes_paneState_star.spec-139"><a href="#panes_paneState_star.spec-139"><span class="linenos">139</span></a>            <span class="s2">&quot;kwargs&quot;</span><span class="p">:</span> <span class="n">kwargs</span><span class="p">,</span>
+</span><span id="panes_paneState_star.spec-140"><a href="#panes_paneState_star.spec-140"><span class="linenos">140</span></a>            <span class="s2">&quot;accepted_values&quot;</span><span class="p">:</span> <span class="p">{</span>
+</span><span id="panes_paneState_star.spec-141"><a href="#panes_paneState_star.spec-141"><span class="linenos">141</span></a>                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;pane&quot;</span><span class="p">,</span> <span class="s2">&quot;feature&quot;</span><span class="p">],</span>
+</span><span id="panes_paneState_star.spec-142"><a href="#panes_paneState_star.spec-142"><span class="linenos">142</span></a>            <span class="p">},</span>
+</span><span id="panes_paneState_star.spec-143"><a href="#panes_paneState_star.spec-143"><span class="linenos">143</span></a>        <span class="p">}</span>
 </span></pre></div>
 
 

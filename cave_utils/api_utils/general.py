@@ -34,6 +34,7 @@ class props(ApiValidator):
         helperText: str | None = None,
         variant: str | None = None,
         display: bool | None = None,
+        allowFiltering: bool | None = None,
         enabled: bool | None = None,
         container: str | None = None,
         apiCommand: str | None = None,
@@ -88,11 +89,6 @@ class props(ApiValidator):
         hour24: bool | None = None,
         disablePast: bool | None = None,
         disableFuture: bool | None = None,
-        legendNotation: str | None = None,
-        legendPrecision: int | None = None,
-        legendNotationDisplay: str | None = None,
-        legendMinLabel: str | None = None,
-        legendMaxLabel: str | None = None,
         icon: str | None = None,
         activeIcon: str | None = None,
         startIcon: str | None = None,
@@ -107,6 +103,7 @@ class props(ApiValidator):
         suppressCommand: bool | None = None,
         scaleMode: str | None = None,
         propStyle: dict | None = None,
+        containerStyle: dict | None = None,
         readOnly: bool | None = None,
         marks: dict[str, dict[str, str]] | None = None,
         trailingZeros: bool | None = None,
@@ -155,6 +152,8 @@ class props(ApiValidator):
                 - This is displayed by `"text"`, `"num"` (`"field"` variant), `"selector"` and `"media"` props.
                 - It is rendered as rich text when `richText` is `True`. See `richText` in the `cave_utils.api` docs for more information.
         * **`display`**: `[bool]` = `None` &rarr; Whether or not the prop will be displayed.
+        * **`allowFiltering`**: `[bool]` = `True` &rarr; Whether the prop can be used in the map filters.
+            * **Note**: Only used by map features props.
         * **`variant`**: `[str]` = `None` &rarr; The variant of the prop.
             * **Accepted Values**:
                 * When **`type`** == `"head"`:
@@ -202,17 +201,20 @@ class props(ApiValidator):
                     * `"latLngInput"`: **Deprecated** alias of `"latLngMap"`, will be removed in `4.0.0`.
                     * `"latLngMap"`: A map popup to select a latitude and longitude by dragging its marker
                     * `"latLngPath"`: A map popup to build a path of latitude and longitude points by dragging its marker or entering coordinates manually
-        * **`container`**: `[str]` = `"vertical"` | `"none"` &rarr;
+        * **`container`**: `[str]` = `"vertical"` &rarr;
             * Specifies the type of prop container by selecting from predefined styles.
             * **Accepted Values**:
                 * `"vertical"`: A vertical layout where the prop `name` appears at the top inside the container.
-                * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right.
+                * `"horizontal"`: A horizontal layout where the prop `name` is on the left, followed by the actionable prop on the right. The `help` button, if any, follows the actionable prop.
                 * `"titled"`: Similar to the vertical container but without a background color, removing the embossed appearance of the prop.
-                * `"untitled"`: A slim container version without the prop `name` or `unit` label.
+                * `"untitled"`: Same as the vertical container, but without the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
+                * `"minimal"`: A borderless container without background, padding, or the prop `name` or `unit` label. The `help` button, if any, is placed beside the actionable prop.
                 * `"none"`: Removes the prop container entirely, disabling the display of the prop `name`, `help` button and `unit` label. Only the actionable prop is displayed.
             * **Notes**:
-                * This attribute applies to all props except the `"icon"` and `"iconCompact"` variants of the `"num"` prop.
-                * If left unspecified (i.e., `None`), the default is `"none"` for `"head"` props, and `"vertical"` for all others. As stated, the `"icon"` and `"iconCompact"` variants of the `"num"` prop are always set to `"none"`, regardless of this attribute.
+                * If left unspecified (i.e., `None`), the default is:
+                    * `"minimal"` for `"head"` props, as they display their own `name` and `help` button.
+                    * `"none"` for the `"icon"`, `"iconCompact"` and `"iconCompactAlt"` variants of all props but `"button"` and `"head"`.
+                    * `"vertical"` for all others.
                 * When the container is set to `"none"`, the `style` prop used at the `"item"` level of the `layout` becomes ineffective.
         * **`enabled`**: `[bool]` = `True` &rarr; Whether or not the prop will be enabled.
             * **Note**: This attribute applies to all props except `"head"` props.
@@ -550,50 +552,6 @@ class props(ApiValidator):
                 * The options `"e"`, `"e+"`, `"E"`, `"E+"`, `"x10^"`, and `"x10^+"` are provided for the `"scientific"`, `"engineering"` and `"precision"` notations
                 * If left unspecified (i.e., `None`), it will default to `settings.defaults.notationDisplay`.
                 * This attribute applies exclusively to `"num"` props.
-        * **`legendPrecision`**: `[int]` = `None` &rarr;
-            * The number of decimal places to display in the Map Legend.
-            * **Notes**:
-                * Set the precision to `0` to attach an integer constraint.
-                * If left unspecified (i.e., `None`), it will default to `settings.defaults.legendPrecision`.
-                * This attribute applies exclusively to `"num"` props.
-        * **`legendNotation`**: `[str]` = `"standard"` &rarr; The formatting style of a numeric value.
-            * **Accepted Values**:
-                * `"standard"`: Plain number formatting
-                * `"compact"`: Resembles the [metric prefix][] system
-                * `"scientific"`: [Scientific notation][]
-                * `"engineering"`: [Engineering notation][]
-                * `"precision"`: Emulates the [Number.prototype.toPrecision][] method
-            * **Notes**:
-                * If left unspecified (i.e., `None`), it will default to `settings.defaults.legendNotation`.
-                * This attribute applies exclusively to `"num"` props.
-        * **`legendNotationDisplay`**: `[str]` = `"e+"` | `"short"` &rarr; Further customize the formatting within the selected `legendNotation`.
-            * **Accepted Values**:
-                * `"short"`: Add symbols `K`, `M`, `B`, and `T` (in `"en-US"`) to denote thousands, millions, billions, and trillions, respectively.
-                * `"long"`: Present numeric values with the informal suffix words `thousand`, `million`, `billion`, and `trillion` (in `"en-US"`).
-                * `"e"`: Exponent symbol in lowercase as per the chosen `locale` identifier
-                * `"e+"`: Similar to `"e"`, but with a plus sign for positive exponents.
-                * `"E"`: Exponent symbol in uppercase as per the chosen `locale` identifier
-                * `"E+"`: Similar to `"E"`, but with a plus sign for positive exponents.
-                * `"x10^"`: Formal scientific notation representation
-                * `"x10^+"`: Similar to `"x10^"`, with a plus sign for positive exponents.
-            * **Notes**:
-                * No `legendNotationDisplay` option is provided for a `"standard"` legend notation
-                * The options `"short"` and `"long"` are only provided for the `"compact"` legend notation
-                * The options `"e"`, `"e+"`, `"E"`, `"E+"`, `"x10^"`, and `"x10^+"` are provided for the `"scientific"`, `"engineering"` and `"precision"` notations
-                * If left unspecified (i.e., `None`), it will default to `settings.defaults.legendNotationDisplay`.
-                * This attribute applies exclusively to `"num"` props.
-        * **`legendMinLabel`**: `[str]` = `None` &rarr;
-            * A custom and descriptive label in the Map Legend used to identify the lowest data point.
-            * **Notes**:
-                * Takes precedence over other formatting, except when used in a node cluster and the `cave_utils.api.maps.group` attribute is `True`. In this case, the min value within the node cluster is displayed.
-                * If left unspecified (i.e., `None`), it will default to `settings.defaults.legendMinLabel`.
-                * This attribute applies exclusively to `"num"` props.
-        * **`legendMaxLabel`**: `[str]` = `None` &rarr;
-            * A custom and descriptive label in the Map Legend used to identify the highest data point.
-            * **Notes**:
-                * Takes precedence over other formatting, except when used in a node cluster and the `cave_utils.api.maps.group` attribute is `True`. In this case, the max value within the node cluster is displayed.
-                * If left unspecified (i.e., `None`), it will default to `settings.defaults.legendMaxLabel`.
-                * This attribute applies exclusively to `"num"` props.
         * **`icon`**: `[str]` = `None` &rarr; The icon to use for the prop.
             * **Notes**:
                 * It must be a valid icon name from the [react-icons][] bundle, preceded by the abbreviated name of the icon library source.
@@ -612,13 +570,20 @@ class props(ApiValidator):
             * **Notes**: Applies to `"head"` props (all variants), the `icon` variants of various other props, and also `toggle`, `button`, and `selector` props.
         * **`activeSize`**: `[str]` = `None` &rarr; The size of the icon in the prop when it is active.
             * **Notes**: Applies to the `toggle` and `selector` props.
-        * **`placement`**: `[str]` = `None` &rarr; The placement of the prop.
+        * **`placement`**: `[str]` = `None` &rarr; The placement of the actionable prop within its container.
             * **Accepted Values**:
-                * `"start"`: The prop is placed at the start of the container.
-                * `"end"`: The prop is placed at the end of the container.
-                * `"top"`: The prop is placed at the top of the container.
-                * `"bottom"`: The prop is placed at the bottom of the container.
+                * `"topLeft"`: The prop is placed at the top left of the container.
+                * `"topCenter"`: The prop is placed at the top center of the container.
+                * `"topRight"`: The prop is placed at the top right of the container.
+                * `"left"`: The prop is placed at the center left of the container.
                 * `"center"`: The prop is placed at the center of the container.
+                * `"right"`: The prop is placed at the center right of the container.
+                * `"bottomLeft"`: The prop is placed at the bottom left of the container.
+                * `"bottomCenter"`: The prop is placed at the bottom center of the container.
+                * `"bottomRight"`: The prop is placed at the bottom right of the container.
+            * **Notes**:
+                * The placement is noticeable when the container is larger than the prop, e.g. when it is stretched by taller props in the same row of a `layout`.
+                * In `"untitled"`, `"minimal"` and `"horizontal"` containers, the `help` button stays beside the prop, so it moves vertically along with it.
         * **`fullWidth`**: `[bool]` = `None` &rarr; Whether or not the prop should take the full width of the container.
             * **Notes**:
                 * For `media` props, `fullWidth: True` expresses the same as `scaleMode: "fitWidth"`.
@@ -640,7 +605,19 @@ class props(ApiValidator):
                 * Applies only to `media` props with a `variant` of `picture` or `video`.
                 * `scaleMode` takes precedence over `fullWidth`.
         * **`propStyle`**: `[dict]` = `None` &rarr; A dictionary of css styles to apply to the prop.
-            * **Note**: This will not be validated as part of the API spec, so use with caution.
+            * **Notes**:
+                * This will not be validated as part of the API spec, so use with caution.
+                * Styles target the actionable prop element (inside its container), so they still apply when `container` is `"none"`.
+                * Nested selectors are supported (e.g. `{"& .MuiSlider-root": {"width": "300px"}}`).
+                * Applies wherever the prop is placed in a `layout`, unless a layout item sets its own `propStyle`, which replaces (does not merge with) this one.
+                * Not supported by the `"nested"` selector variant or by `"coordinate"` props.
+        * **`containerStyle`**: `[dict]` = `None` &rarr; A dictionary of css styles to apply to the prop container (e.g. `{"width": "200px"}`).
+            * **Notes**:
+                * This will not be validated as part of the API spec, so use with caution.
+                * Applies wherever the prop is placed in a `layout`, unless a layout item sets its own `containerStyle` (or deprecated `style`), which replaces (does not merge with) this one.
+                * A layout item `width`/`height` overrides only the size and keeps the other rules of this `containerStyle`.
+                * Has no effect when `container` is `"none"`. Use `propStyle` instead.
+                * Prop containers have a default `minWidth` of `200px`. Set `minWidth` to render narrower containers.
         * **`readOnly`**: `[bool]` = `False` &rarr; Whether or not the prop is read-only.
             * **Notes**:
                 - Only applies to `"text"`, `"date"` and `"num"` props (`"field"` variant), and to `"selector"` props `"selector"` props (only the `"combobox"`, `"comboboxMulti"` and `"dualList"` variants).
@@ -730,7 +707,9 @@ class props(ApiValidator):
             "helperText",
             "variant",
             "display",
+            "allowFiltering",
             "container",
+            "containerStyle",
             "propStyle",
             "fullWidth",
             "placement",
@@ -781,18 +760,11 @@ class props(ApiValidator):
                 optional_fields += ["color", "size"]
             if notationDisplay:
                 required_fields += ["notation"]
-            if legendNotationDisplay:
-                required_fields += ["legendNotation"]
             optional_fields += [
                 "unit",
                 "notation",
                 "precision",
                 "notationDisplay",
-                "legendNotation",
-                "legendPrecision",
-                "legendNotationDisplay",
-                "legendMinLabel",
-                "legendMaxLabel",
                 "trailingZeros",
                 "unitPlacement",
                 "draggable",
@@ -909,7 +881,6 @@ class props(ApiValidator):
             "standard": [],
         }
         notation = passed_values.get("notation", "standard")
-        legendNotation = passed_values.get("legendNotation", "standard")
         view_options_dict = {
             "date": ["year", "month", "day"],
             "time": ["hours", "minutes", "seconds"],
@@ -932,7 +903,7 @@ class props(ApiValidator):
                     "media",
                     "coordinate",
                 ],
-                "container": ["vertical", "horizontal", "titled", "untitled", "none"],
+                "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
                 "direction": ["row", "column"],
                 "views": view_options_dict.get(date_variant, []),
                 "defaultView": view_options_dict.get(date_variant, []),
@@ -940,8 +911,6 @@ class props(ApiValidator):
                 "unitPlacement": ["after", "afterWithSpace", "before", "beforeWithSpace"],
                 "notation": ["standard", "compact", "scientific", "engineering", "precision"],
                 "notationDisplay": notationDisplay_options_dict.get(notation, []),
-                "legendNotation": ["standard", "compact", "scientific", "engineering", "precision"],
-                "legendNotationDisplay": notationDisplay_options_dict.get(legendNotation, []),
                 "placement": [
                     "topLeft",
                     "topCenter",
@@ -1327,6 +1296,7 @@ class props_gradient(ApiValidator):
         notation: str | None = None,
         notationDisplay: str | None = None,
         precision: int | None = None,
+        trailingZeros: bool | None = None,
         data: list | None = None,
         **kwargs,
     ):
@@ -1365,6 +1335,11 @@ class props_gradient(ApiValidator):
             * **Notes**:
                 * If left unspecified (i.e., `None`), it will default to `settings.defaults.notationDisplay`.
         * **`precision`**: `[int]` = `None` &rarr; The number of decimal places to display next to the gradient.
+        * **`trailingZeros`**: `[bool]` = `None` &rarr; If `True`, trailing zeros will be displayed next to the gradient.
+            * **Notes**:
+                * This ensures that all precision digits are shown. For example: `1.5` &rarr; `1.500` when precision is `3`.
+                * If left unspecified (i.e., `None`), it will default to the prop's `trailingZeros`, then `settings.defaults.trailingZeros`.
+                * Has no effect when `notation` is `"precision"`, which always shows all significant digits.
         * **`data`**: `[list]` = `None` &rarr; The data for the gradient as a list of dicts.
             * **Note**: See `props_gradient_data` for more information.
         """
@@ -1508,6 +1483,61 @@ class props_slider_scaleParams(ApiValidator):
             self.__error__(msg="`base` must be specified for an exponential scale")
 
 
+def get_unlisted_prop_ids(layout_data: dict, props_data: dict) -> list[str]:
+    """
+    Returns the ids of the props that a layout does not show: those it does not list and
+    that no grid without `data` has room for. Props with `display: False` are left out.
+
+    Grids without `data` take the unlisted props in the order of `props_data`, and are
+    filled in the order of their layout. With both `numColumns` and `numRows` fixed, a
+    grid takes one prop per cell; otherwise it takes all the props left.
+    """
+    item_ids = set()
+    fill_grids = []
+
+    def collect(node):
+        if not isinstance(node, dict):
+            return
+        if node.get("type") == "item":
+            item_ids.add(node.get("itemId"))
+        elif node.get("type") == "grid":
+            if node.get("data") is None:
+                fill_grids.append(node)
+            else:
+                for child in node["data"].values():
+                    collect(child)
+
+    collect(layout_data)
+    remaining = [
+        prop_id
+        for prop_id, prop in props_data.items()
+        if prop_id not in item_ids and prop.get("display", True) is not False
+    ]
+    for grid in fill_grids:
+        num_columns, num_rows = grid.get("numColumns", "auto"), grid.get("numRows", "auto")
+        if isinstance(num_columns, int) and isinstance(num_rows, int):
+            remaining = remaining[num_columns * num_rows :]
+        else:
+            remaining = []
+    return remaining
+
+
+def warn_unlisted_props(validator: ApiValidator, layout_data: dict, props_data: dict):
+    """
+    Warns about the props that a layout does not show (see `get_unlisted_prop_ids`).
+    """
+    unlisted = get_unlisted_prop_ids(layout_data, props_data)
+    if unlisted:
+        validator.__warn__(
+            path=["layout"],
+            msg=(
+                f"Props {unlisted} are not shown: the `layout` does not list them, and no grid "
+                "without `data` has room for them. List them, make room in a grid without "
+                "`data`, or set their `display` to `False`."
+            ),
+        )
+
+
 @type_enforced.Enforcer
 class layout(ApiValidator):
     @staticmethod
@@ -1519,8 +1549,16 @@ class layout(ApiValidator):
         itemId: str | None = None,
         column: int | None = None,
         row: int | None = None,
+        columnSpan: int | None = None,
+        rowSpan: int | None = None,
+        width: str | int | float | None = None,
+        height: str | int | float | None = None,
+        maxWidthBy: str | None = None,
+        maxHeightBy: str | None = None,
+        container: str | None = None,
         style: dict | None = None,
         containerStyle: dict | None = None,
+        propStyle: dict | None = None,
         **kwargs,
     ):
         """
@@ -1532,31 +1570,109 @@ class layout(ApiValidator):
                 * `"item"`: A layout element where a prop is located.
         * **`numColumns`**: `[str | int]` = `"auto"` &rarr; The number of columns for the grid layout.
             * **Notes**:
-                * If `"auto"`, the number of columns will be calculated based on the number of items.
+                * If `"auto"`, the number of columns will be calculated based on the number of items, including the columns their placements and spans need.
+                * The root grid of a pane or modal defaults to `1` instead. Set it (or `"auto"`) when its items use more than one column.
+                * If an item is placed or spans past the last column, the browser adds implicit columns sized to their content, outside the sizing set by `maxWidthBy`. In a width-constrained container, they shrink to the minimum width of their props. The validator warns about it.
                 * This attribute applies exclusively to `"grid"` layouts.
         * **`numRows`**: `[str | int]` = `"auto"` &rarr; The number of rows for the grid layout.
             * **Notes**:
-                * If `"auto"`, the number of rows will be calculated based on the number of items.
+                * If `"auto"`, the number of rows will be calculated based on the number of items, including the rows their placements and spans need.
                 * This attribute applies exclusively to `"grid"` layouts.
-        * **`data`**: `[dict]` = `None` &rarr; The data for the layout.
-            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`data`**: `[dict]` = `None` &rarr; The layout elements in the grid, keyed by id.
+            * **Notes**:
+                * This attribute applies exclusively to `"grid"` layouts.
+                * Props that the layout does not list are not shown, unless a grid without `data` has room for them. The validator warns about them. Props with `display: False` are never shown.
+                * A grid without `data` shows the props that the layout does not list, in the order of `props`:
+                    * With both `numColumns` and `numRows` fixed, it shows one prop per cell and leaves the rest to the next grid without `data`.
+                    * Otherwise, it shows all the props left.
+                    * Grids without `data` are filled in layout order: the elements of each grid in the order of its `data`, entering nested grids as they come.
+                * A pane, map feature or global output without a `layout` shows all its props in a single grid without `data`.
         * **`itemId`**: `[str]` = `None` &rarr; The id of the prop placed in the layout
             * **Note**: This attribute applies exclusively to `"item"` layouts.
-        * **`column`**: `[int]` = `None` &rarr; The column in which to place the prop in the current grid.
-        * **`row`**: `[int]` = `None` &rarr; The row in which to place the prop in the current grid.
+        * **`column`**: `[int]` = `None` &rarr; The column in which to place the element in the current grid.
+            * **Note**: Without it, the element is auto-placed in the next free cell.
+        * **`row`**: `[int]` = `None` &rarr; The row in which to place the element in the current grid.
+            * **Note**: Without it, the element is auto-placed in the next free cell.
+        * **`columnSpan`**: `[int]` = `None` &rarr; The number of columns the element spans, starting at `column`.
+            * **Notes**:
+                * Must be a positive integer.
+                * Without `column`, the spanning element is auto-placed.
+                * This is the preferred way to span columns. Grid placement in a style (see `containerStyle`) overrides it line by line.
+        * **`rowSpan`**: `[int]` = `None` &rarr; The number of rows the element spans, starting at `row`.
+            * **Note**: Same rules as `columnSpan`.
+        * **`width`**: `[str | int | float]` = `None` &rarr; The width of the layout element.
+            * **Notes**:
+                * Any valid CSS width (e.g. `"200px"`, `"20rem"`, `"100%"`).
+                * For `"grid"` layouts, it defaults to `"auto"`.
+                * For `"item"` layouts, it only affects this placement of the prop. It is applied on top of the prop-level `containerStyle`, overriding only the size and keeping the other rules. A `width` set in the item `containerStyle` takes precedence.
+                * Numbers follow MUI `sx` conventions: values in `(0, 1]` are percentages, larger values are pixels. Prefer strings to avoid ambiguity.
+        * **`height`**: `[str | int | float]` = `None` &rarr; The height of the layout element.
+            * **Note**: Same rules as `width`.
+        * **`maxWidthBy`**: `[str]` = `"grid"` &rarr; The maximum width of the columns of a grid.
+            * **Accepted Values**:
+                * `"grid"`: Columns stretch to share the available width of the grid (CSS `1fr`).
+                    * **Note**: In a grid sized to its content (e.g. a pane), every column grows to the width of the widest one. Use `"column"` when column contents differ in width.
+                * `"column"`: Columns are as wide as their widest element (CSS `auto`).
+            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`maxHeightBy`**: `[str]` = `"row"` &rarr; The maximum height of the rows of a grid.
+            * **Accepted Values**:
+                * `"row"`: Rows are as tall as their tallest element (CSS `auto`).
+                * `"grid"`: Rows stretch to share the available height of the grid (CSS `1fr`).
+            * **Note**: This attribute applies exclusively to `"grid"` layouts.
+        * **`container`**: `[str]` = `None` &rarr; Overrides the prop `container` for this placement only.
+            * **Accepted Values**: Same as the prop `container`: `"vertical"`, `"horizontal"`, `"titled"`, `"untitled"`, `"minimal"`, `"none"`.
+            * **Note**: This attribute applies exclusively to `"item"` layouts.
         * **`style`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules.
-            * **Note**: In `"item"` layouts, the `style` is applied to the root of the prop container, while in `"grid"` layouts, it targets the CSS Grid layout level.
-        * **`containerStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the container element.
+            * **Notes**:
+                * In `"grid"` layouts, it targets the CSS Grid element and is applied last, so it can override the generated `gridTemplateColumns`, `gridTemplateRows`, `gap` and `gridAutoFlow`. Its grid placement (e.g. `gridColumn`, `gridArea`) places the nested grid in its parent, as described for `containerStyle`.
+                * In `"item"` layouts, it is a deprecated alias of `containerStyle`, and it is ignored if `containerStyle` is set.
+        * **`containerStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the prop container element.
+            * **Notes**:
+                * This attribute applies exclusively to `"item"` layouts.
+                * The container element is the cell of the parent grid, so grid placement rules (e.g. `gridColumn`, `gridRow`, `gridArea`, `justifySelf`, `alignSelf`) work here.
+                * It replaces (does not merge with) the prop-level `containerStyle`, and only affects this placement of the prop.
+                * Grid placement is resolved line by line (each axis has a start and an end line). From lowest to highest priority: the prop-level style, the `column`/`row`/`columnSpan`/`rowSpan` keys, then this style. Each source replaces only the lines it sets:
+                    * `{"gridColumn": "3 / span 1"}` overrides both lines of `column`/`columnSpan`.
+                    * `{"gridColumn": "span 2"}` (a bare span) sets only the end line, so it combines with `column`.
+                    * `{"gridColumnEnd": "span 3"}` keeps the start from `column`.
+                    * `{"gridArea": "kpi"}` sets all four lines.
+                * Within this style, the more specific property wins regardless of key order: `gridArea` < `gridColumn`/`gridRow` < `gridColumnStart`/`gridColumnEnd`/`gridRowStart`/`gridRowEnd`.
+                * Malformed placement values (e.g. `"1 / 2 / 3"`) are ignored, as browsers do, with a warning in development.
+                * It has no effect when the prop `container` is `"none"`. Use `propStyle` instead.
+                * Prop containers have a default `minWidth` of `200px`. Set `minWidth` to render narrower containers.
+                * Nested selectors are supported (e.g. `{"&:hover": {"borderColor": "#1976d2"}}`).
+        * **`propStyle`**: `[dict | None]` = `None` &rarr; Provides an escape hatch for specifying CSS rules for the prop element inside the container.
+            * **Notes**:
+                * This attribute applies exclusively to `"item"` layouts.
+                * It replaces (does not merge with) the prop-level `propStyle`, and only affects this placement of the prop.
+                * When the prop `container` is `"none"`, the prop element is the cell of the parent grid, so grid placement works here, with the same rules as in `containerStyle`. Otherwise, grid placement here has no effect (the container is the cell), and a warning is shown in development.
         """
         passed_values = {k: v for k, v in locals().items() if (v is not None) and k != "kwargs"}
         required_fields = ["type"]
-        optional_fields = ["style", "containerStyle"]
+        optional_fields = ["style", "width", "height"]
         if type == "grid":
-            required_fields += ["data"]
-            optional_fields += ["numColumns", "numRows", "column", "row"]
+            optional_fields += [
+                "data",
+                "numColumns",
+                "numRows",
+                "column",
+                "row",
+                "columnSpan",
+                "rowSpan",
+                "maxWidthBy",
+                "maxHeightBy",
+            ]
         elif type == "item":
             required_fields += ["itemId"]
-            optional_fields += ["column", "row"]
+            optional_fields += [
+                "column",
+                "row",
+                "columnSpan",
+                "rowSpan",
+                "container",
+                "containerStyle",
+                "propStyle",
+            ]
         missing_required = pamda.difference(required_fields, list(passed_values.keys()))
         if len(missing_required) > 0:
             raise Exception(f"Missing required fields: {str(missing_required)}")
@@ -1565,6 +1681,9 @@ class layout(ApiValidator):
                 kwargs[k] = v
         accepted_values = {
             "type": ["grid", "item"],
+            "maxWidthBy": ["grid", "column"],
+            "maxHeightBy": ["row", "grid"],
+            "container": ["vertical", "horizontal", "titled", "untitled", "minimal", "none"],
         }
         if isinstance(numRows, str):
             accepted_values["numRows"] = ["auto"]
@@ -1576,8 +1695,16 @@ class layout(ApiValidator):
         }
 
     def __extend_spec__(self, **kwargs):
+        # Only the root grid of a pane or modal defaults to a single column
+        default_num_columns = kwargs.pop("default_num_columns", "auto")
+        for field in ["columnSpan", "rowSpan"]:
+            span = self.data.get(field)
+            # `bool` is a subclass of `int`, so the type check accepts it
+            if span is not None and (isinstance(span, bool) or span < 1):
+                self.__error__(path=[field], msg=f"`{field}` ({span}) must be a positive integer")
         layout_type = self.data.get("type", None)
         if layout_type == "grid":
+            self.__check_overflow__(default_num_columns)
             for field, value in self.data.get("data", {}).items():
                 layout(data=value, log=self.log, prepend_path=["data", field], **kwargs)
         if layout_type == "item":
@@ -1587,6 +1714,45 @@ class layout(ApiValidator):
                 self.__error__(
                     msg=f"`itemId` ({item_id}) does not match any valid prop ids {prop_id_list}"
                 )
+
+    def __check_overflow__(self, default_num_columns):
+        """
+        Warns when the children of a grid need more columns or rows than a fixed
+        `numColumns`/`numRows`. Browsers add the missing tracks as implicit ones,
+        sized to their content. Only the `column`/`row`/`columnSpan`/`rowSpan`
+        keys are checked: the renderer also warns about style placement.
+        """
+        children = [
+            child for child in self.data.get("data", {}).values() if isinstance(child, dict)
+        ]
+        for start_key, span_key, num_key, default, plural in [
+            ("column", "columnSpan", "numColumns", default_num_columns, "columns"),
+            ("row", "rowSpan", "numRows", "auto", "rows"),
+        ]:
+            declared = self.data.get(num_key, default)
+            if not isinstance(declared, int):
+                continue
+            needed = 0
+            for child in children:
+                start = child.get(start_key)
+                span = child.get(span_key)
+                span = span if isinstance(span, int) and span > 0 else 1
+                is_placed = isinstance(start, int) and start > 0
+                needed = max(needed, start + span - 1 if is_placed else span)
+            if needed <= declared:
+                continue
+            default_note = (
+                f" (`{num_key}` is not set, and the root grid of a pane or modal defaults to 1)"
+                if num_key not in self.data
+                else ""
+            )
+            self.__warn__(
+                msg=(
+                    f"This grid has {declared} {plural}{default_note}, but its items need "
+                    f"{needed}. The extra {plural} are added as implicit tracks, sized to "
+                    f'their content. Set `{num_key}` to {needed} or `"auto"`.'
+                ),
+            )
 
 
 @type_enforced.Enforcer
