@@ -8,7 +8,6 @@ cave_utils = root / "cave_utils" / "__init__.py"
 
 VERSION = "3.7.1"
 OLD_DOC_VERSIONS = [
-    "3.7.0",
     "3.6.0",
     "3.5.7",
     "3.4.4",
